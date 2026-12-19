@@ -52,13 +52,12 @@ Read per the `config` skill. `<slug>` is the current repo:
 6. Assign the issue to the developer who called build and confirm the assignment landed.
 7. Verify the assignment, then move the issue to `In progress`.
 8. Implement the feature.
-9. Run relevant automated tests and a local validation pass for changed behavior.
-10. Invoke the `pr` skill for final checks, commit, push, and draft PR creation.
-11. Run the review gate below: review, fix, then automated QA, then mark the PR ready for review.
-12. Wait on CI per the `ciGreenBeforeQa` setting and report status.
-13. Verify the assignment, then move the issue to `QA testing` when CI is satisfied and the PR is ready for human verification.
-14. Provide a detailed manual QA checklist that the developer can run step by step.
-15. Once the PR is merged, verify the assignment, move the issue to `Done`, and delete the worktree and its local branch. Then check that the CI run on `main` for the merge commit completes green, per Critical Rule 16.
+9. Invoke the `pr` skill for its local checks, commit, push, and draft PR creation. The local checks cover only the tests the change touches; CI runs the full suite.
+10. Run the review gate below: review, fix, then automated QA, then mark the PR ready for review.
+11. Wait on CI per the `ciGreenBeforeQa` setting and report status.
+12. Verify the assignment, then move the issue to `QA testing` when CI is satisfied and the PR is ready for human verification.
+13. Provide a detailed manual QA checklist that the developer can run step by step.
+14. Once the PR is merged, verify the assignment, move the issue to `Done`, and delete the worktree and its local branch. Then check that the CI run on `main` for the merge commit completes green, per Critical Rule 16.
 
 ## Review Gate
 
@@ -66,10 +65,10 @@ Runs between opening the draft PR and marking it ready for review. Every step, i
 
 1. **Review.** Spawn a subagent on the latest Opus model whose only task is to invoke the `pr-local-review` skill against this PR number and return its punch list. Keep it in a subagent so the diff is read cold rather than by the agent that wrote it. That review is read-only: it never changes the branch the build worktree sits on.
 2. **Triage.** Fix every blocker. Also take every suggestion that is cheap and clearly right; note which suggestions were skipped and why in the handoff report.
-3. **Fix on the same branch and worktree**, then re-run `commands.format`, `commands.test`, and `commands.build`, and update the PR body if the final state moved. Run these against the worktree path explicitly, since a `cd` elsewhere earlier in the flow leaves the shell's working directory outside it.
+3. **Fix on the same branch and worktree**, then re-run the local checks from the `pr` skill, and update the PR body if the final state moved. Run them against the worktree path explicitly, since a `cd` elsewhere earlier in the flow leaves the shell's working directory outside it.
 4. **Confirm every fix reached the PR.** After pushing, check that the PR's head commit matches the worktree's, so a commit made on the wrong branch cannot pass as shipped.
 5. **Re-run the gate** when the fixes changed design or behaviour. Stop once a review returns no blockers.
-6. **Strip any comments the change introduced.** Run the `strip-comments` skill over the files this branch touched, not the whole repo: the point here is that the implementation left no comments behind, and a repo-wide pass would bury the change under an unrelated rewrite. Follow that skill's verification step rather than trusting the strip, then re-run `commands.format`, `commands.test`, and `commands.build` and push. On a repo that already carries no comments this is a no-op and costs one command.
+6. **Strip any comments the change introduced.** Run the `strip-comments` skill over the files this branch touched, not the whole repo: the point here is that the implementation left no comments behind, and a repo-wide pass would bury the change under an unrelated rewrite. Follow that skill's verification step rather than trusting the strip, then re-run the local checks from the `pr` skill and push. On a repo that already carries no comments this is a no-op and costs one command.
 7. **Then run automated QA**, for example `scripted-qa` from the `minecraft-modding` plugin for a visible surface. Running it earlier means capturing evidence for code that is about to change, and stripping comments is a change. `scripted-qa` is the one that belongs in a build: it proves this change with evidence the PR can carry. `playtest` answers a different question and is not a substitute for it, so run that separately when a release or an exploratory pass is what was asked for, and report its findings as issues rather than as PR evidence.
 8. **Mark the PR ready**: `gh pr ready <number> --repo <slug>`.
 

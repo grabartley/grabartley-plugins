@@ -201,17 +201,17 @@ Read the blank count too, and expect it to be small next to the comment count. A
 rivals the comment tally means blank lines are coming out of files that had nothing to say, which
 is the shape of the bug in **Prove It Is A No-Op First** rather than of a comment strip.
 
-## Step 5: Compile And Run Everything
+## Step 5: Compile And Test
 
-Comment removal touches every file, so a partial validation proves nothing about the files it
-skipped.
+Comment removal can touch every file, so a check that skips files proves nothing about them.
+The full suites still run in CI, never locally, per the local checks in the `pr` skill.
 
-- Compile **every source set**, not just the main one. Test sources, client sources, and
-  fixture sources all had comments too.
-- Run `commands.test` in full.
-- Run any integration or in-engine suite the repo has. Unit tests do not exercise the paths where
-  a silently eaten line hides.
-- Run `commands.build`, which includes the formatter's own check.
+- Run `commands.format`.
+- Run `commands.compile` over **every source set**, not just the main one. Test sources, client
+  sources, and fixture sources had comments too.
+- Run `commands.test` for the tests of every class the strip touched.
+- The strip is not done until CI, which runs every unit and in-engine suite, is green on it. Unit
+  tests alone do not exercise the paths where a silently eaten line hides.
 
 ## Non-Source Files
 

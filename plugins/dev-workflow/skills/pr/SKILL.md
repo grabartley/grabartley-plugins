@@ -11,22 +11,30 @@ This skill is used directly by humans and also as a handoff step from the build 
 ## Config
 
 Read per the `config` skill:
-- `commands.format` / `commands.test` / `commands.build`, defaults: `./gradlew spotlessApply`, `./gradlew test`, `./gradlew clean build`
+- `commands.format` / `commands.test` / `commands.compile`, defaults: `./gradlew spotlessApply`, `./gradlew test {tests}`, `./gradlew assemble testClasses`. In `commands.test`, `{tests}` stands for the selected tests in the form the runner takes them; for Gradle that is one `--tests <fully.qualified.ClassTest>` per class
 - `javaVersion`, activate before running gradle (`jenv local <v>` or `sdk use java <v>-amzn`)
 - `issueFlow.prTemplate`: when true, the PR body follows `.github/PULL_REQUEST_TEMPLATE.md` headings (for example `What` / `Why` / `How` / `Testing` / `Reference`), with the issue link under the final heading
 - `<slug>` below means the current repo, resolved as in the `config` skill
+
+## Local Checks
+
+Hard rule: never run a full test suite locally. CI runs every test on every push. Locally, run only these, in order:
+
+1. `commands.format`.
+2. `commands.test`, with `{tests}` set to the tests this branch adds or changes plus the tests of every class it changes. Skip it when the branch touches neither tests nor tested code.
+3. `commands.compile`, which compiles every source set and runs no tests.
+
+Suites that cannot run a subset, such as Fabric game tests, run in CI only. When CI fails, rerun only the failing tests locally while fixing them. Run a full suite locally only when the user asks for it.
 
 ## Workflow
 
 1. Run the `worktree` skill first to create and enter a fresh worktree.
 2. Stage: `git add <files>`
-3. Format: run `commands.format`
-4. Test: run `commands.test`
-5. Build: run `commands.build`
-6. Commit: `git commit -m "<type>: <short lowercase descriptive present tense message>"`
+3. Run the local checks above.
+4. Commit: `git commit -m "<type>: <short lowercase descriptive present tense message>"`
 	- Types: feat, fix, refactor, test, docs, chore
-7. Push: `git push origin <branch-name>`
-8. Create PR with a body file to preserve markdown formatting and avoid shell interpolation issues:
+5. Push: `git push origin <branch-name>`
+6. Create PR with a body file to preserve markdown formatting and avoid shell interpolation issues:
 	- Write body markdown to a temp file (example: `.claude/tmp/pr-body.md`) and include real newlines.
 	- Create PR: `gh pr create --repo <slug> --base main --head <branch-name> --title "<title>" --body-file .claude/tmp/pr-body.md`
 	- Add `--draft` when the `build` skill is driving this flow, its review gate marks the PR ready later.
@@ -42,7 +50,7 @@ Read per the `config` skill:
 	- Attach screenshots whenever the change has a visible surface (UI, screen layout, in-game rendering, overlay, config panel). Capture the relevant state where the change is visible and either drag the file into the GitHub PR description after creation or upload it through the GitHub web UI; reference the resulting `user-attachments` URL in the body next to the paragraph it illustrates. Skip screenshots only when the change has no rendered output.
 	- Wrap class names, commands, and identifiers in backticks inside the markdown file, not inline shell args.
 	- Always include a closing reference like `Closes #<issue-number>` so the PR Development section is linked to the issue being worked on.
-9. Once the PR is merged, always delete the worktree and its local branch: `git worktree remove ./.claude/worktrees/<prefix>-<branch-name>`, then `git branch -D <branch-name>`. Use `--force` on the remove only when `git status` in the worktree shows no tracked changes and the leftovers are untracked copies such as a dev `run/` directory.
+7. Once the PR is merged, always delete the worktree and its local branch: `git worktree remove ./.claude/worktrees/<prefix>-<branch-name>`, then `git branch -D <branch-name>`. Use `--force` on the remove only when `git status` in the worktree shows no tracked changes and the leftovers are untracked copies such as a dev `run/` directory.
 
 ## Conventions
 
@@ -53,7 +61,7 @@ Read per the `config` skill:
 - Types: feat, fix, refactor, test, docs, chore
 - PR descriptions: prose-led, present-tense description of the final state vs `main`. Tables and other structured elements are encouraged for explaining complex parts more clearly than prose alone. No journey language. Never enumerate file changes in any form. No automated-test pass-counts. Cut anything that doesn't help the reviewer.
 - PR titles and descriptions must be written as public-facing text when the repo is public
-- Pre-commit must complete successfully: format, test, build
+- The local checks must pass before every commit; the full suite runs in CI
 - Run the format command before staging so CI formatting checks stay green
 - No emoji in commit messages or PR titles
 - No AI attribution of any kind: no Co-Authored-By trailers, no session links, no "generated with" lines, in commits or PR bodies
