@@ -192,6 +192,7 @@ Body rules:
 - Use repo-relative paths only, never local absolute paths.
 - Summarize any external mock or design details directly in the issue.
 - State defaults, ordering, labels, and behavioral constraints explicitly.
+- Every requirement, limit, and "does not change" statement must come from the user's words or from a fact checked in the code. Do not write in a decision the user did not make. If the issue needs one, ask the user first. A limit added on a guess is followed by whoever builds the issue, so a wrong one ships.
 - Include enough acceptance criteria to verify the work.
 - If implementation should preserve existing behavior in some area, say that explicitly.
 - If the request is about code changes, include the likely file path or tell the implementer how to find it.
@@ -260,6 +261,7 @@ gh project item-edit \
 ## Final Checks
 
 Before creating the issue, confirm:
+- Every requirement and limit traces to the user's words or a checked fact.
 - A duplicate check was completed.
 - The title is concise.
 - The description is public-safe.
