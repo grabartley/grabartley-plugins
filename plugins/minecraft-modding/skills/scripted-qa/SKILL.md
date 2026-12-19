@@ -702,6 +702,8 @@ files in its `pr-<number>/` directory in a new commit, which only ever affects t
 - [ ] Every screenshot visually verified by reading the PNG, at multiple GUI scales for rendering
 - [ ] Every claim ruled per subject from a crop where it is legible, and every change meant for one
       region proven by a before and after diff: changed inside it, unchanged outside it
+- [ ] Every player or creature action the change adds or touches plays its animation, captured in first
+      and third person, on a second client too in multiplayer. An action that plays no clip fails QA
 - [ ] Server-side state assertions logged and correct (e.g. command/DataTracker values after a click)
 - [ ] Multiplayer only: the seeded server state differed from client defaults in every field, so
       the join-time evidence distinguishes "synced" from "never contacted"
