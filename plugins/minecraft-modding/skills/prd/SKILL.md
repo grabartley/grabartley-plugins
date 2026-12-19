@@ -134,6 +134,7 @@ Open by stating there is no singleplayer mode in the architecture, and why the d
 - **Persistence**, as a grid. Rows of what, columns of the ways a world can interrupt it: power loss, chunk unload, world reload, death. Four axes that only exist in this domain
 - **Accessibility**, including the rule that no state distinction relies on colour alone
 - **Compatibility**, covering vanilla parity, optional integrations, and every declared dependency being genuinely used
+- **Key bindings**, stating when each binding applies. When two bindings share a key, in this mod or across mods, the more specific one gets the press: the one whose conditions include all of the other's and more, such as reload while a gun is held over a power that applies anywhere. Never hard-code an exception for another mod's binding. Minecraft 1.21.1 keeps one binding per key, so two plain bindings on one key leave one dead; where the mods share a library with a key binding module, every binding registers through it
 - **Art and animation.** Hard rule: nothing the player or a creature does with the mod is unanimated. Every item use, throw, swing, reload, gesture, ability and creature state gets a clip, in first and third person for the player, and a feature is not finished until its animations ship with it. List each action's clips as requirements, so an action with none listed reads as the gap it is. Where another of the user's mods already animates the player, share that system rather than writing a second
 
 ### 9. Release Criteria
