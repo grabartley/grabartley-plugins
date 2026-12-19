@@ -84,8 +84,7 @@ Make bulk edits with scripts that assert they matched what they expected. When a
 
 ### 6. Verify
 
-- Format, lint, compile every source set, and run the unit tests.
-- Run every integration or game test the change touched, using the repo's way of running a subset. Leave the full suite to CI.
+- Run the local checks from the `pr` skill: format, the tests of every class the change touched, and a compile of every source set. Leave the full suite to CI.
 - Commit only after the checks pass, and chain the push so it never runs after a failed check.
 - Measure the audit again: rerun the size and duplication scans and compare.
 

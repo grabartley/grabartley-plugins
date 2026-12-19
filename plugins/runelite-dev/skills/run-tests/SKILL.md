@@ -20,11 +20,11 @@ Read per the dev-workflow `config` skill:
 # Apply code formatting
 ./gradlew spotlessApply
 
-# Run unit tests
-./gradlew test
+# Run selected unit tests
+./gradlew test --tests <fully.qualified.ClassTest>
 
-# Full build with all checks (runs spotlessCheck)
-./gradlew clean build
+# Compile every source set, no tests
+./gradlew assemble testClasses
 
 # Manual testing in the RuneLite dev client
 ./gradlew shadowJar
@@ -37,7 +37,7 @@ If the plugin depends on an external provider (cloud TTS, external APIs), manual
 
 | Test Type | Location | Run Command |
 |-----------|----------|-------------|
-| Unit Tests (JUnit 4) | `src/test/java/` | `./gradlew test` |
+| Unit Tests (JUnit 4) | `src/test/java/` | `./gradlew test --tests <fully.qualified.ClassTest>` |
 | Manual Tests | RuneLite dev client | `./gradlew shadowJar` then run the shadow jar |
 
 ## Java toolchain and language level
@@ -69,11 +69,14 @@ public class VoiceManagerTest {
 
 ## Test Workflow
 
-Before pushing changes:
-1. `./gradlew spotlessApply` - Format code
-2. `./gradlew test` - Run unit tests
-3. `./gradlew clean build` - Full build with `spotlessCheck`
-4. Run the shadow jar - Manual test if user-facing behavior changed
+Hard rule: never run the full unit test suite locally. CI runs it on every push. This follows the local checks in the dev-workflow `pr` skill. Before pushing:
+
+1. `./gradlew spotlessApply`
+2. `./gradlew test --tests <fully.qualified.ClassTest>` for each test class the change adds or changes, and for the tests of each class it changes
+3. `./gradlew assemble testClasses`
+4. Run the shadow jar for a manual check when user-facing behaviour changed
+
+Run the full suite locally only when the user asks for it.
 
 ## Related Skills
 

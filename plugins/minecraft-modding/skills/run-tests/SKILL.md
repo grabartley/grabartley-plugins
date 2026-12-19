@@ -10,7 +10,7 @@ Run unit tests, game tests, and manual tests for the mod.
 ## Config
 
 Read per the dev-workflow `config` skill:
-- `commands.format` / `commands.test` / `commands.build`, defaults below
+- `commands.format` / `commands.test` / `commands.compile`, defaults below
 - `javaVersion`, default 21
 
 ## Quick Commands
@@ -19,14 +19,11 @@ Read per the dev-workflow `config` skill:
 # Apply code formatting
 ./gradlew spotlessApply
 
-# Run unit tests
-./gradlew test
+# Run selected unit tests
+./gradlew test --tests <fully.qualified.ClassTest>
 
-# Run game tests (headless)
-./gradlew runGametestServer
-
-# Full build with all checks
-./gradlew clean build
+# Compile every source set, no tests
+./gradlew assemble testClasses
 
 # Manual testing
 ./gradlew runClient
@@ -36,8 +33,8 @@ Read per the dev-workflow `config` skill:
 
 | Test Type | Location | Run Command |
 |-----------|----------|-------------|
-| Unit Tests (JUnit 5) | `src/test/java/` | `./gradlew test` |
-| Game Tests | `src/main/java/.../gametest/` | `./gradlew runGametestServer` |
+| Unit Tests (JUnit 5) | `src/test/java/` | `./gradlew test --tests <fully.qualified.ClassTest>` |
+| Game Tests | `src/main/java/.../gametest/` | CI only |
 | Manual Tests | In-game client | `./gradlew runClient` |
 
 ## Java Toolchain
@@ -76,11 +73,14 @@ public void entitySpawns(final TestContext context) {
 
 ## Test Workflow
 
-Before pushing changes:
-1. `./gradlew spotlessApply` - Format code
-2. `./gradlew test` - Run unit tests
-3. `./gradlew runGametestServer` - Run game tests
-4. `./gradlew runClient` - Manual test if functionality changed
+Hard rule: never run the full unit or game test suite locally. CI runs both on every push. This follows the local checks in the dev-workflow `pr` skill. Before pushing:
+
+1. `./gradlew spotlessApply`
+2. `./gradlew test --tests <fully.qualified.ClassTest>` for each test class the change adds or changes, and for the tests of each class it changes
+3. `./gradlew assemble testClasses`
+4. `./gradlew runClient` for a manual check when behaviour changed
+
+Fabric's game test runner for 1.21.1 cannot run a subset, so game tests run in CI only. Run a full suite locally only when the user asks for it.
 
 ## Related Skills
 
