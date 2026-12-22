@@ -218,7 +218,7 @@ Smaller tests are easier to keep deterministic.
 
 Unit tests are not optional. They are the base of the pyramid: every piece of logic gets parameterised JUnit tests that cover lots of cases, including edge cases, variants, and error paths.
 
-Gametests are a separate decision at the top of the pyramid. Gametest spins up an integrated server and a real `ServerWorld` per batch, which is expensive, so a suite should have far fewer gametests than unit tests. Write gametests for a feature's core happy paths in a running world, and only occasionally for an edge case or complex interaction that needs one. In general a feature should have very few gametests.
+Gametests are a separate decision at the top of the pyramid. Gametest spins up an integrated server and a real `ServerWorld` per batch, which is expensive, so a suite should have far fewer gametests than unit tests. Most gametests cover happy paths: what a player does with the feature in a normal game, in a running world. They do not need to be exhaustive, but together they should be representative of a player's gameplay experience. Only occasionally add one for an edge case or complex interaction that needs a real world. In general a feature should have very few gametests. Do not spend time adding and refining lots of gametests at the expense of work that adds value to the mod; edge cases and variants belong in unit tests.
 
 Unit tests cover everything that can be tested without ticking the world, for example:
 
