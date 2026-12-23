@@ -22,9 +22,16 @@ import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.client.util.ScreenshotRecorder;
 import net.minecraft.entity.Entity;
+import net.minecraft.resource.DataConfiguration;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.GameMode;
+import net.minecraft.world.GameRules;
+import net.minecraft.world.gen.GeneratorOptions;
+import net.minecraft.world.gen.WorldPresets;
+import net.minecraft.world.level.LevelInfo;
 import org.lwjgl.glfw.GLFW;
 
 public final class QaDriver {
@@ -44,6 +51,12 @@ public final class QaDriver {
 
   private static String pendingShot;
   private static int pendingShotTicks;
+
+  private static String burstName;
+  private static int burstLeft;
+  private static int burstEvery = 1;
+  private static int burstTick;
+  private static int burstIndex;
 
   private static double cursorGlfwX;
   private static double cursorGlfwY;
@@ -108,6 +121,10 @@ public final class QaDriver {
       return;
     }
     dead = false;
+    if (burstLeft > 0 && burstTick++ % burstEvery == 0) {
+      burstLeft--;
+      save(client, String.format("%s-%02d", burstName, burstIndex++));
+    }
     if (task != null) {
       try {
         if (task.tick(client)) {
@@ -195,6 +212,14 @@ public final class QaDriver {
         pendingShot = words[0];
         pendingShotTicks = 6;
       }
+      case "burst" -> {
+        burstName = words[0];
+        burstLeft = Integer.parseInt(words[1]);
+        burstEvery = Math.max(1, Integer.parseInt(words[2]));
+        burstTick = 0;
+        burstIndex = 0;
+      }
+      case "newworld" -> newWorld(client, words[0], Long.parseLong(words[1]));
       case "guiscale" -> {
         client.options.getGuiScale().setValue(Integer.parseInt(words[0]));
         client.onResolutionChanged();
@@ -506,9 +531,32 @@ public final class QaDriver {
   }
 
   private static void capture(MinecraftClient client, String name) {
+    save(client, name);
+    QaLog.say("shot " + name + ".png");
+  }
+
+  private static void save(MinecraftClient client, String name) {
     ScreenshotRecorder.saveScreenshot(
         client.runDirectory, name + ".png", client.getFramebuffer(), text -> {});
-    QaLog.say("shot " + name + ".png");
+  }
+
+  // Survival, normal difficulty, structures on, commands allowed. Say so in the report.
+  private static void newWorld(MinecraftClient client, String name, long seed) {
+    client
+        .createIntegratedServerLoader()
+        .createAndStart(
+            name,
+            new LevelInfo(
+                name,
+                GameMode.SURVIVAL,
+                false,
+                Difficulty.NORMAL,
+                true,
+                new GameRules(),
+                DataConfiguration.SAFE_MODE),
+            new GeneratorOptions(seed, true, false),
+            WorldPresets::createDemoOptions,
+            client.currentScreen);
   }
 
   private static int panelX(HandledScreen<?> screen) {

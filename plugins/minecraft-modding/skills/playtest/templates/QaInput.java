@@ -30,7 +30,12 @@ public final class QaInput {
     };
   }
 
+  // A real key press also counts one press on its first tick. Code that reads wasPressed(), such as
+  // a gun's trigger, ignores a key that is only marked as held.
   public static void hold(KeyBinding key, boolean held) {
+    if (held && !key.isPressed()) {
+      KeyBinding.onKeyPressed(KeyBindingHelper.getBoundKeyOf(key));
+    }
     key.setPressed(held);
     KeyBinding.setKeyPressed(KeyBindingHelper.getBoundKeyOf(key), held);
   }
