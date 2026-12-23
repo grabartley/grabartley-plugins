@@ -26,7 +26,7 @@ Before the full take, record two seconds of each set-up and look at one large st
 
 Record at the size of the output, and record vertical separately. Never crop it from landscape. Turn off menus, pop-ups and the product's own music.
 
-- **Fabric mod**: use the recorder below. It moves a real camera, never drops a frame, and logs every sound.
+- **Fabric mod**: use the recorder below. It moves a real camera, reports any repeated frame, and logs every sound.
 - **Another game, app or website**: script the product if it can be scripted, or record the screen with the tools at hand. Hide personal details, notifications and other windows.
 - **Footage from the user**: use it as it is.
 
