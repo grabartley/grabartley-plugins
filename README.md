@@ -73,7 +73,7 @@ Fabric mod development on Minecraft 1.21.1 era tooling. Layers on top of dev-wor
 
 | Skill | What it does |
 |---|---|
-| `prd` | Turn a concept, a set of requirements, or an issue backlog into a product requirements document, refined with the user and shipped into the repo |
+| `prd` | Act as the product manager for a mod: design each feature in full, with real numbers, and write or update its product requirements document |
 | `gametest` | Fabric GameTest authoring patterns: coordinates, batches, time pinning, mock players, flake diagnosis |
 | `scripted-qa` | Prove one known change by running a predetermined scenario in the real game, singleplayer or a local server with several clients, capture and verify screenshots, publish evidence to the PR |
 | `playtest` | Play the game live as a player would, real inputs only, deciding each step from what the last one returned, and report what a player would hit |
