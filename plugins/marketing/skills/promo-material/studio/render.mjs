@@ -3,12 +3,13 @@ import { once } from 'node:events';
 import path from 'node:path';
 import { openBrowser, serve } from './server.mjs';
 
-const studio = import.meta.dirname;
-const job = JSON.parse(process.argv[2]);
-const { width, height, fps, times, samples, transparent, grain, encode, output, assets, film, margins } = job;
+// One browser with one film loaded. It takes tasks from build.mjs until build.mjs lets go or stops.
+process.on('disconnect', () => process.exit());
 
-const encoder = spawn('ffmpeg', ['-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${width}x${height}`, '-r', String(fps), '-i', '-', '-vf', 'vflip', ...encode, output], { stdio: ['pipe', 'inherit', 'inherit'] });
-const encoded = once(encoder, 'close');
+const studio = import.meta.dirname;
+const { width, height, fps, samples, transparent, grain, assets, film, margins } = JSON.parse(process.argv[2]);
+
+let encoder = null;
 const server = await serve(studio, path.resolve(studio, assets), async frame => {
   if (!encoder.stdin.write(frame)) await once(encoder.stdin, 'drain');
 });
@@ -25,12 +26,25 @@ if (failed) {
   console.error(failed);
   process.exit(1);
 }
-for (const time of times) {
-  await page.evaluate(async ([t, n]) => { await fetch('/frame', { method: 'POST', body: await window.renderAt(t, n) }); }, [time, samples]);
+
+async function fingerprint(times) {
+  const found = [];
+  for (const time of times) found.push(await page.evaluate(t => window.fingerprintAt(t), time));
+  return found;
 }
-process.send(await page.evaluate('window.outside'));
-encoder.stdin.end();
-const [code] = await encoded;
-await browser.close();
-server.close();
-process.exit(code);
+
+async function draw({ times, encode, output }) {
+  encoder = spawn('ffmpeg', ['-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${width}x${height}`, '-r', String(fps), '-i', '-', '-vf', 'vflip', ...encode, output], { stdio: ['pipe', 'inherit', 'inherit'] });
+  const encoded = once(encoder, 'close');
+  await page.evaluate('window.outside = {}');
+  for (const time of times) {
+    await page.evaluate(async ([t, n]) => { await fetch('/frame', { method: 'POST', body: await window.renderAt(t, n) }); }, [time, samples]);
+  }
+  encoder.stdin.end();
+  const [code] = await encoded;
+  if (code !== 0) process.exit(1);
+  return page.evaluate('window.outside');
+}
+
+process.on('message', async task => process.send({ result: task.fingerprint ? await fingerprint(task.fingerprint) : await draw(task) }));
+process.send({ ready: true });

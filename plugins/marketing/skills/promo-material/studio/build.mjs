@@ -1,8 +1,11 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { looksSame } from './fingerprint.js';
+import { waitForTurn } from './queue.mjs';
 import { openBrowser } from './server.mjs';
 
 process.chdir(import.meta.dirname);
@@ -15,6 +18,7 @@ const { values: options } = parseArgs({ options: {
 const promo = JSON.parse(fs.readFileSync('promo.json', 'utf8'));
 const WORK = '.work';
 const MEGABYTE = 1e6;
+const FRAMES_PER_PIECE = 60;
 const BEST_QUALITY = 16, WORST_QUALITY = 30;
 const CANNOT_SHRINK = { '.png': ': save it as .jpg or .webp', '.webm': ': make it shorter or smaller', '.mov': ': make it shorter or smaller' };
 
@@ -39,15 +43,40 @@ const ffmpeg = (...args) => execFileSync('ffmpeg', ['-y', '-v', 'error', ...args
 const megabytes = file => fs.statSync(file).size / MEGABYTE;
 const range = (from, to) => Array.from({ length: to - from }, (_, i) => from + i);
 
-async function render(jobs) {
-  const outside = {};
-  const codes = await Promise.all(jobs.map(async job => {
-    const child = spawn('node', ['render.mjs', JSON.stringify({ assets: promo.assets, ...job, margins: job.margins.join() })], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
-    child.on('message', found => Object.entries(found).forEach(([string, time]) => { outside[string] = Math.min(time, outside[string] ?? Infinity); }));
-    return (await once(child, 'close'))[0];
-  }));
-  if (codes.some(code => code !== 0)) fail('a renderer stopped early, see the error above');
-  return Object.entries(outside).map(([string, time]) => `"${string}" leaves the safe area at ${time.toFixed(2)} s`);
+const split = (list, size) => range(0, Math.ceil(list.length / size)).map(i => list.slice(i * size, (i + 1) * size));
+const hash = value => createHash('sha256').update(value).digest('hex').slice(0, 24);
+
+// Opens several renderers on one film and hands each the next task as soon as it is free.
+async function withRenderers({ width, height, fps, samples, transparent, grain, film, margins }, count, work) {
+  const queue = [], idle = [], job = JSON.stringify({ assets: promo.assets, width, height, fps, samples, transparent, grain, film, margins: margins.join() });
+  let finished = false;
+  const next = () => {
+    while (queue.length && idle.length) {
+      const renderer = idle.shift(), { task, resolve } = queue.shift();
+      renderer.resolve = resolve;
+      renderer.child.send(task);
+    }
+  };
+  const renderers = range(0, count).map(() => {
+    const child = spawn('node', ['render.mjs', job], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] }), renderer = { child };
+    child.on('message', ({ result }) => {
+      renderer.resolve?.(result);
+      idle.push(renderer);
+      next();
+    });
+    child.on('exit', () => { if (!finished) fail('a renderer stopped early, see the error above'); });
+    return renderer;
+  });
+  const result = await work(task => new Promise(resolve => { queue.push({ task, resolve }); next(); }));
+  finished = true;
+  await Promise.all(renderers.map(({ child }) => { const ended = once(child, 'exit'); child.disconnect(); return ended; }));
+  return result;
+}
+
+function describeOutside(found) {
+  const first = {};
+  for (const [string, time] of found.flatMap(Object.entries)) first[string] = Math.min(time, first[string] ?? Infinity);
+  return Object.entries(first).map(([string, time]) => `"${string}" leaves the safe area at ${time.toFixed(2)} s`);
 }
 
 const probe = (file, ...args) => JSON.parse(execFileSync('ffprobe', ['-v', 'error', ...args, '-of', 'json', file]));
@@ -97,20 +126,51 @@ function describe(output) {
   return spec;
 }
 
+// Everything besides the film itself that decides how a finished frame looks.
+const recipe = ({ width, height, fps, samples, grain, transparent, margins }, encode) => JSON.stringify([
+  { width, height, fps, samples, grain, transparent, margins, encode },
+  ...['engine.js', 'stage.js', 'fingerprint.js', 'render.mjs', 'node_modules/three/package.json'].map(file => hash(fs.readFileSync(file))),
+]);
+
+const readPrints = file => fs.existsSync(file) ? new Int32Array(Uint8Array.from(fs.readFileSync(file)).buffer) : [];
+
+// Every frame is first drawn roughly and compared with the fingerprints kept from the last render,
+// so any edit that changes the picture is found, wherever it was made.
 async function frames(spec) {
-  const folder = path.join(WORK, spec.name), list = path.join(folder, 'parts.txt');
+  const folder = path.join(WORK, spec.name), list = path.join(folder, 'parts.txt'), file = name => path.join(folder, name);
   if (options.mux) return fs.existsSync(list) ? list : fail(`"${spec.name}" has no rendered frames to reuse`);
-  fs.rmSync(folder, { recursive: true, force: true });
   fs.mkdirSync(folder, { recursive: true });
-  const total = Math.round((spec.to - spec.from) * spec.fps), workers = Math.min(promo.workers ?? 6, Math.ceil(total / 10));
+  const times = range(0, Math.round((spec.to - spec.from) * spec.fps)).map(frame => spec.from + frame / spec.fps);
   const encode = spec.transparent ? ['-c:v', 'png', '-pix_fmt', 'rgba'] : ['-c:v', 'libx264rgb', '-preset', 'veryfast', '-crf', '6'];
-  const parts = range(0, workers).map(i => `part${i}.mov`);
-  const problems = await render(parts.map((part, i) => ({
-    ...spec, encode, output: path.join(folder, part),
-    times: range(Math.floor(total * i / workers), Math.floor(total * (i + 1) / workers)).map(frame => spec.from + frame / spec.fps),
-  })));
-  fs.writeFileSync(list, parts.map(part => `file '${part}'`).join('\n'));
-  fs.writeFileSync(path.join(folder, 'problems.json'), JSON.stringify(problems));
+  const made = recipe(spec, encode);
+  const release = await waitForTurn(`${spec.name} in ${process.cwd()}`, { onWait: (label, place) => console.log(`${spec.name}: waiting for ${label} to finish, number ${place} in the queue`) }).catch(error => fail(error.message));
+  const shots = await withRenderers(spec, Math.min(promo.workers ?? 6, Math.ceil(times.length / 10)), async run => {
+    const prints = (await Promise.all(split(times, FRAMES_PER_PIECE).map(part => run({ fingerprint: part })))).flat();
+    const drawn = times.map((time, i) => ({ time, ...prints[i] }));
+    const found = [...new Set(prints.map(({ shot }) => shot))].map(number => {
+      const own = drawn.filter(({ shot }) => shot === number), name = hash(`${made} ${own.map(({ time }) => time).join()}`);
+      const pieces = split(own.map(({ time }) => time), FRAMES_PER_PIECE).map((part, i) => ({ times: part, video: `${name}-${i}.mov`, outside: `${name}-${i}.json` }));
+      return { print: Int32Array.from(own.flatMap(({ print }) => print)), kept: `${name}.print`, pieces };
+    });
+    const changed = found.filter(({ print, kept }) => !looksSame(print, readPrints(file(kept))));
+    if (changed.length) fs.rmSync(list, { force: true });
+    for (const { print, kept, pieces } of changed) {
+      pieces.forEach(({ outside }) => fs.rmSync(file(outside), { force: true }));
+      fs.writeFileSync(file(kept), print);
+    }
+    const left = found.map(({ pieces }) => pieces.filter(({ outside }) => !fs.existsSync(file(outside)))).filter(pieces => pieces.length);
+    console.log(`${spec.name}: rendering ${left.flat().reduce((sum, piece) => sum + piece.times.length, 0)} of ${times.length} frames, in ${left.length} of ${found.length} shots`);
+    await Promise.all(left.flat().map(async ({ times: part, video: output, outside }) => {
+      const result = await run({ times: part, encode, output: file(output) });
+      fs.writeFileSync(file(outside), JSON.stringify(result));
+    }));
+    return found;
+  });
+  release();
+  const pieces = shots.flatMap(shot => shot.pieces), keep = new Set(['parts.txt', 'problems.json', ...shots.map(({ kept }) => kept), ...pieces.flatMap(({ video: output, outside }) => [output, outside])]);
+  fs.writeFileSync(list, pieces.map(({ video: output }) => `file '${output}'`).join('\n'));
+  fs.writeFileSync(file('problems.json'), JSON.stringify(describeOutside(pieces.map(({ outside }) => JSON.parse(fs.readFileSync(file(outside), 'utf8'))))));
+  fs.readdirSync(folder).filter(name => !keep.has(name)).forEach(name => fs.rmSync(file(name)));
   return list;
 }
 
@@ -177,8 +237,8 @@ async function writeWebp(master, file, quality) {
 async function still(spec) {
   const folder = path.join(WORK, spec.name), master = path.join(folder, 'master.png');
   fs.mkdirSync(folder, { recursive: true });
-  const problems = await render([{ ...spec, times: [spec.at ?? 0], encode: ['-frames:v', '1', '-pix_fmt', spec.transparent ? 'rgba' : 'rgb24'], output: master }]);
-  fs.writeFileSync(path.join(folder, 'problems.json'), JSON.stringify(problems));
+  const outside = await withRenderers(spec, 1, run => run({ times: [spec.at ?? 0], encode: ['-frames:v', '1', '-pix_fmt', spec.transparent ? 'rgba' : 'rgb24'], output: master }));
+  fs.writeFileSync(path.join(folder, 'problems.json'), JSON.stringify(describeOutside([outside])));
   if (spec.extension === '.png') return fs.copyFileSync(master, spec.file);
   for (const quality of [95, 90, 85, 80, 75]) {
     if (spec.extension === '.webp') await writeWebp(master, spec.file, quality);
@@ -206,22 +266,17 @@ function check(spec) {
 }
 
 async function sheet(times, { width, height, film, margins }) {
-  const samples = 24;
-  const chunks = range(0, Math.min(4, times.length)).map(i => times.map((time, index) => ({ time, index })).filter(({ index }) => index % 4 === i));
   const folder = path.join(WORK, 'sheet'), cell = width >= height ? 640 : 320;
   fs.rmSync(folder, { recursive: true, force: true });
   fs.mkdirSync(folder, { recursive: true });
-  const problems = await render(chunks.map((chunk, i) => ({
-    film, margins, width, height, fps: 60, samples, transparent: false, grain: 0, times: chunk.map(({ time }) => time),
-    encode: ['-pix_fmt', 'rgb24', '-start_number', '0'], output: path.join(folder, `${i}_%d.png`),
-  })));
-  chunks.forEach((chunk, i) => chunk.forEach(({ index }, order) => fs.renameSync(path.join(folder, `${i}_${order}.png`), path.join(folder, `frame${index}.png`))));
+  const outside = await withRenderers({ film, margins, width, height, fps: 60, samples: 24, transparent: false, grain: 0 }, Math.min(4, times.length), run => Promise.all(times.map((time, i) =>
+    run({ times: [time], encode: ['-frames:v', '1', '-pix_fmt', 'rgb24'], output: path.join(folder, `frame${i}.png`) }))));
   const unit = Math.min(width, height) / 1080, [top, right, bottom, left] = margins.map(margin => Math.round(margin * unit));
   const guide = `drawbox=${left}:${top}:${width - left - right}:${height - top - bottom}:color=red@0.6:t=${Math.ceil(3 * unit)}`;
   const columns = Math.min(times.length, width >= height ? 3 : 6), rows = Math.ceil(times.length / columns);
   ffmpeg('-start_number', '0', '-i', path.join(folder, 'frame%d.png'), '-vf', `${guide},scale=${cell}:-2:flags=lanczos,tile=${columns}x${rows}:padding=6`, '-frames:v', '1', 'sheet.png');
   console.log(`sheet.png of "${film}", left to right then down: ${times.join(', ')}. The red box is the safe area.`);
-  problems.forEach(problem => console.log(`  ${problem}`));
+  describeOutside(outside).forEach(problem => console.log(`  ${problem}`));
 }
 
 const chosen = promo.outputs.filter(({ name }) => !options.only || options.only.split(',').includes(name));

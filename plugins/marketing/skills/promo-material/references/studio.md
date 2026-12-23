@@ -25,7 +25,11 @@ node build.mjs [--only <output>,<output>]       # final render, then PASS or FAI
 node build.mjs --only <output> --mux            # new sound on the last final render
 ```
 
-Run one build at a time: it already uses the whole computer. A 25 s film takes several minutes, so run it in the background.
+A 25 s film takes several minutes, so run it in the background.
+
+A build renders only the shots that look different from the last time that output was rendered. It draws every frame roughly first and compares it with the last render, so it notices any edit: to a film, a helper, a model, a texture or a line's timing. A shot that moves to another time counts as changed. A build that was stopped carries on where it left off. Editing `engine.js`, `stage.js`, `fingerprint.js` or `render.mjs`, or the output's size, `fps`, `samples`, `grain` or `margins`, renders everything again. Drafts and finals keep separate frames. To force a full render, delete `.work/<output>`.
+
+One film renders at a time on the computer, because two at once slow each other down. A build in any studio folder waits its turn and says what it is waiting for. Still frames and `--mux` never wait.
 
 `cut` accepts a take from any voice generator. If a line is split in the wrong place, give it `"source": [start, end]` in `script.json`. Without a voice, the lines still give captions their times.
 
