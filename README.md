@@ -16,6 +16,7 @@ Install the plugins you want:
 /plugin install dev-workflow@grabartley-plugins
 /plugin install minecraft-modding@grabartley-plugins
 /plugin install runelite-dev@grabartley-plugins
+/plugin install marketing@grabartley-plugins
 ```
 
 To auto-enable plugins for everyone in a specific repo, commit this to that repo's `.claude/settings.json`:
@@ -78,7 +79,6 @@ Fabric mod development on Minecraft 1.21.1 era tooling. Layers on top of dev-wor
 | `scripted-qa` | Prove one known change by running a predetermined scenario in the real game, singleplayer or a local server with several clients, capture and verify screenshots, publish evidence to the PR |
 | `playtest` | Play the game live as a player would, real inputs only, deciding each step from what the last one returned, and report what a player would hit |
 | `pm-playtest-review` | Play a mod and judge it as a game, the way a product manager would: loop, balance, models, animation, sound and polish, written up as a review document with questions and prioritised gaps |
-| `demo-video` | Record a scripted showcase of a mod feature in the real client and edit it into a beat-synced YouTube video and a vertical Short, with real in-game sound, captions, music and a thumbnail |
 | `geo-prop` | Author GeckoLib props as Blockbench projects through the bbmodel MCP, with its renderer as the look loop |
 | `multiblock` | Build a block larger than 1x1x1 and prove its model lands on the cells it owns |
 | `item-sprite` | Author flat 16x16 sprites as palette-mapped text in scratch, shipping only the PNG |
@@ -96,6 +96,14 @@ RuneLite plugin development. Layers on top of dev-workflow.
 | `run-game-client` | Dev client launch with Jagex account login and provider key setup |
 | `run-tests` | Unit tests plus the Plugin Hub Java 11 main-source constraint |
 | `publish-version` | Full release: dispatch release workflow, resolve the tag SHA, open the Plugin Hub update PR |
+
+### marketing
+
+Promotional material for any software or product.
+
+| Skill | What it does |
+|---|---|
+| `promo-material` | Direct and make videos, GIFs and images from a product's real assets, including TikTok posts, YouTube videos and in-game demos, with voiceover, music and sound |
 
 ## Contributing changes
 

@@ -52,7 +52,7 @@ FORMAT_CMD=$(jq -r --arg r "$REPO" '.repos[$r].commands.format // .defaults.comm
 | Key | Used by | Meaning |
 |---|---|---|
 | `github.owner` | create-issue, build | Default owner for project boards |
-| `github.devDir` | pr-local-review | Where local clones live, default `~/dev` |
+| `github.devDir` | pr-local-review, promo-material | Where local clones live, default `~/dev` |
 | `defaults.commands.{format,test,compile}` | pr, build, strip-comments, run-tests | Shell commands for format, running only the selected tests (`{tests}` marks where they go), and compiling every source set without tests |
 | `defaults.javaVersion` | pr, build | JDK to activate before gradle runs |
 | `defaults.blockbench.projectsDir` | minecraft-modding plugin | Where Blockbench `.bbmodel` projects live outside any repo, default `~/blockbench` |

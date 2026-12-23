@@ -118,4 +118,4 @@ blocks. Say which site each block is for, and nothing else in between.
 
 - `build` (dev-workflow), which ships the README change
 - `prd`, the document the Credits section links to
-- `demo-video`, which makes the showcase video in the header
+- `promo-material` (marketing), which makes the showcase video in the header

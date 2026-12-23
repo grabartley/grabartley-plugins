@@ -1,8 +1,7 @@
 package com.example.mymod;
 
-// TEMPORARY DEMO DRIVER - copy into src/client of a throwaway worktree, NEVER commit.
-// Fill in buildStage() and script(). Everything else is the recording pipeline.
-// Run with ./gradlew runClient, any recipe viewer mods disabled. Ends itself with "[DEMO] DONE".
+// Temporary recorder: it belongs in a throwaway worktree and is never committed.
+// Fill in the constants, buildStage() and script(). The rest is the recording pipeline.
 
 import java.io.BufferedOutputStream;
 import java.io.File;
@@ -14,6 +13,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -30,24 +30,28 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.GameMode;
 import net.minecraft.world.GameRules;
 
-public final class DemoVideoDriver {
+public final class DemoRecorder {
 
-  // ---- per run --------------------------------------------------------------------------------
   private static final String WORLD = "New World";
   private static final String OUT = "/ABSOLUTE/OUTPUT/DIR";
-  private static final String TAKE = "take_h"; // unique per take, never reuse: e.g. take_h, take_v
+  private static final String TAKE = "take_wide"; // a new name for every take, so no run overwrites a good one
   private static final double END = 1300.0; // last game tick of the script
-  private static final float TICK_RATE = 4.0f; // 1/5 speed so every frame is captured
-  private static final String BIOME = "minecraft:plains"; // grass colour; null to keep the world's
+  private static final int FPS = 60; // 120 or more for a moment that plays in slow motion
+  private static final float TICK_RATE = 4.0f; // 1/5 speed, so the computer can draw every frame
+  private static final BlockPos PLACE = null; // where to film; null to stay where the save's player is
+  private static final int TIME = 23500; // 23500 sunrise, 6000 noon, 12500 sunset, 18000 midnight
+  private static final boolean RAIN = false; // falls as snow in a cold biome
+  private static final String BIOME = null; // repaints grass, water and sky, e.g. "minecraft:snowy_taiga"
 
-  // ---- per feature ----------------------------------------------------------------------------
   private static void buildStage(final ServerWorld world) {
-    // Flatten and clear an area around `base`, then build sets and place the feature's blocks.
-    // Use put(world, at(x, y, z), state). Keep set pieces within ~16 blocks of their camera.
+    // Dress the place for the story: foreground, subject, background, light and life.
+    // Use put(world, at(x, y, z), state) and command(server, "..."). flatten() clears only the
+    // ground the action needs, so keep the terrain around it.
   }
 
   private static void script(final ServerWorld world) {
@@ -59,12 +63,13 @@ public final class DemoVideoDriver {
     // at(45, () -> toggleSomething(world));
   }
 
-  // ---- pipeline (no edits needed) -------------------------------------------------------------
-  private static final double FPS = 30.0;
+  // The pipeline starts here and needs no edits.
   private static int titleTicks;
   private static int worldTicks;
   private static boolean requested;
+  private static volatile boolean placed;
   private static volatile boolean built;
+  private static int settledTicks;
   private static boolean started;
   private static boolean finished;
   private static BlockPos base;
@@ -72,6 +77,7 @@ public final class DemoVideoDriver {
   private static long clientStart = -1;
   private static int nextEvent;
   private static long framesWritten;
+  private static long framesRepeated;
   private static Process encoder;
   private static Thread writer;
   private static int width;
@@ -88,13 +94,13 @@ public final class DemoVideoDriver {
   private static final List<Key> KEYS = new ArrayList<>();
   private static final List<Event> EVENTS = new ArrayList<>();
 
-  private DemoVideoDriver() {}
+  private DemoRecorder() {}
 
   public static void register() {
-    ClientTickEvents.END_CLIENT_TICK.register(DemoVideoDriver::tick);
+    ClientTickEvents.END_CLIENT_TICK.register(DemoRecorder::tick);
     WorldRenderEvents.START.register(context -> placeCamera());
     WorldRenderEvents.END.register(context -> capture());
-    ServerTickEvents.END_SERVER_TICK.register(DemoVideoDriver::serverTick);
+    ServerTickEvents.END_SERVER_TICK.register(DemoRecorder::serverTick);
   }
 
   static Vec3d v(final double x, final double y, final double z) {
@@ -135,7 +141,7 @@ public final class DemoVideoDriver {
   }
 
   private static void command(final MinecraftServer server, final String command) {
-    server.getCommandManager().executeWithPrefix(server.getCommandSource().withSilent(), command);
+    server.getCommandManager().executeWithPrefix(server.getCommandSource(), command);
   }
 
   private static void tick(final MinecraftClient client) {
@@ -153,24 +159,45 @@ public final class DemoVideoDriver {
     client.options.hudHidden = true;
     if (++worldTicks == 40) {
       client.getSoundManager().registerListener((sound, set, range) -> logSound(sound));
-      client.getServer().execute(() -> build(client.getServer()));
+      client.getServer().execute(() -> place(client.getServer()));
     }
-    if (built && !started && worldTicks >= 160) {
+    if (built && !started && (settledTicks > 0 || clientHasStage(client)) && ++settledTicks >= 120
+        && client.worldRenderer.isTerrainRenderComplete()) {
       startRecording(client);
     }
+  }
+
+  private static Stream<ChunkPos> stageChunks(final int reach) {
+    return ChunkPos.stream(new ChunkPos(base), Math.min(6, reach));
+  }
+
+  private static boolean clientHasStage(final MinecraftClient client) {
+    return stageChunks(client.options.getClampedViewDistance() - 1)
+        .allMatch(c -> client.world.getChunkManager().isChunkLoaded(c.x, c.z));
+  }
+
+  // Blocks, biomes and mobs can only be changed once their chunks are loaded, so building waits.
+  private static void place(final MinecraftServer server) {
+    final ServerPlayerEntity p = server.getPlayerManager().getPlayerList().get(0);
+    final ServerWorld world = p.getServerWorld();
+    p.changeGameMode(GameMode.SPECTATOR);
+    world.getGameRules().get(GameRules.DO_DAYLIGHT_CYCLE).set(false, server);
+    world.getGameRules().get(GameRules.DO_MOB_SPAWNING).set(false, server);
+    world.getGameRules().get(GameRules.DO_WEATHER_CYCLE).set(false, server);
+    world.setTimeOfDay(TIME);
+    world.setWeather(RAIN ? 0 : 100000, RAIN ? 100000 : 0, RAIN, false);
+    if (PLACE != null) {
+      p.teleport(world, PLACE.getX() + 0.5, PLACE.getY(), PLACE.getZ() + 0.5, 0, 0);
+    }
+    base = p.getBlockPos();
+    stageChunks(6).forEach(c -> world.setChunkForced(c.x, c.z, true));
+    placed = true;
   }
 
   private static void build(final MinecraftServer server) {
     try {
       final ServerPlayerEntity p = server.getPlayerManager().getPlayerList().get(0);
       final ServerWorld world = p.getServerWorld();
-      p.changeGameMode(GameMode.SPECTATOR);
-      world.getGameRules().get(GameRules.DO_DAYLIGHT_CYCLE).set(false, server);
-      world.getGameRules().get(GameRules.DO_MOB_SPAWNING).set(false, server);
-      world.getGameRules().get(GameRules.DO_WEATHER_CYCLE).set(false, server);
-      world.setTimeOfDay(5000);
-      world.setWeather(100000, 0, false, false);
-      base = p.getBlockPos();
       world.getOtherEntities(p, new Box(base).expand(80, 40, 50)).forEach(Entity::discard);
       buildStage(world);
       if (BIOME != null) {
@@ -211,6 +238,14 @@ public final class DemoVideoDriver {
   }
 
   private static void serverTick(final MinecraftServer server) {
+    if (placed && !built) {
+      final ServerWorld world = server.getPlayerManager().getPlayerList().get(0).getServerWorld();
+      if (stageChunks(6).allMatch(c -> world.isChunkLoaded(c.toLong()))) {
+        placed = false;
+        build(server);
+      }
+      return;
+    }
     if (serverStart < 0 || finished) {
       return;
     }
@@ -268,10 +303,11 @@ public final class DemoVideoDriver {
     try {
       width = client.getFramebuffer().textureWidth;
       height = client.getFramebuffer().textureHeight;
-      final String scale = width >= height ? "1920:1080" : "1080:1920";
       encoder = new ProcessBuilder("ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
-              "-s", width + "x" + height, "-r", "30", "-i", "-", "-vf", "scale=" + scale + ":flags=lanczos",
-              "-c:v", "libx264", "-preset", "slow", "-crf", "14", "-pix_fmt", "yuv420p", OUT + "/" + TAKE + ".mp4")
+              "-s", width + "x" + height, "-r", String.valueOf(FPS), "-i", "-",
+              "-vf", "crop=trunc(iw/2)*2:trunc(ih/2)*2,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
+              "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
+              "-c:v", "libx264", "-preset", "fast", "-crf", "10", OUT + "/" + TAKE + ".mp4")
           .redirectErrorStream(true).redirectOutput(new File(OUT + "/" + TAKE + "_ffmpeg.log")).start();
       final OutputStream pipe = new BufferedOutputStream(encoder.getOutputStream(), 1 << 22);
       writer = new Thread(() -> {
@@ -305,6 +341,7 @@ public final class DemoVideoDriver {
     }
     final long due = (long) Math.floor(t / 20.0 * FPS) + 1;
     if (due > framesWritten) {
+      framesRepeated += due - framesWritten - 1;
       try (NativeImage image = ScreenshotRecorder.takeScreenshot(MinecraftClient.getInstance().getFramebuffer())) {
         final int[] argb = image.makePixelArray();
         final byte[] rgb = new byte[width * height * 3];
@@ -339,7 +376,7 @@ public final class DemoVideoDriver {
       try (PrintWriter out = new PrintWriter(new FileWriter(OUT + "/" + TAKE + "_camera.csv"))) {
         CAMERA.forEach(out::println);
       }
-      System.out.println("[DEMO] frames " + framesWritten + " sounds " + SOUNDS.size());
+      System.out.println("[DEMO] frames " + framesWritten + " repeated " + framesRepeated + " sounds " + SOUNDS.size());
       System.out.println("[DEMO] DONE");
     } catch (Exception e) {
       System.out.println("[DEMO] ERROR finish " + e);

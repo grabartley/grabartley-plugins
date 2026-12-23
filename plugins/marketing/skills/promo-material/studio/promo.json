@@ -1,0 +1,9 @@
+{
+  "assets": "..",
+  "font": { "family": "Geist", "file": "/node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2" },
+  "brand": { "name": "Product", "color": "#ff6a13", "dark": "#c23f00", "ink": "#1b1916", "paper": "#f6f4f0" },
+  "footage": {},
+  "outputs": [
+    { "name": "example", "preset": "youtube-1080p", "film": "example", "file": "../promo.mp4" }
+  ]
+}
