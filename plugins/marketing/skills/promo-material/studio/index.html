@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>body { margin: 0; background: transparent; }</style>
+<script type="importmap">
+{ "imports": { "three": "./node_modules/three/build/three.module.js", "three/addons/": "./node_modules/three/examples/jsm/" } }
+</script>
+<body></body>
+<script type="module">
+import('./stage.js')
+  .then(stage => stage.start())
+  .then(() => { window.ready = true; })
+  .catch(error => { window.failed = error.stack || String(error); });
+</script>

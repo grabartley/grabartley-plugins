@@ -1,0 +1,11 @@
+{
+  "duration": 8,
+  "voice": "Achird",
+  "style": "The narrator of a premium product launch film. Natural, neutral accent. Warm, confident, understated and close to the microphone, with a small smile. Never a hard sell, never a movie trailer voice. Brisk and crisp, with a short clean pause after every sentence.",
+  "lines": [
+    { "name": "hook", "text": "One idea, up close.", "at": 0.3 },
+    { "name": "action", "text": "Show it working.", "at": 2.3 },
+    { "name": "range", "text": "Then show the range.", "at": 4.3 },
+    { "name": "end", "text": "Go and get yours.", "at": 6.4 }
+  ]
+}

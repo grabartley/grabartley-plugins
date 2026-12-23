@@ -1,6 +1,6 @@
 {
   "name": "grabartley-plugins",
-  "description": "Graham Bartley's reusable Claude Code skills: general dev workflow, Fabric Minecraft modding, and RuneLite plugin development, all driven by one shared config file.",
+  "description": "Graham Bartley's reusable Claude Code skills: general dev workflow, Fabric Minecraft modding, RuneLite plugin development, and marketing material, all driven by one shared config file.",
   "owner": {
     "name": "Graham Bartley",
     "url": "https://github.com/grabartley"
@@ -20,6 +20,11 @@
       "name": "runelite-dev",
       "source": "./plugins/runelite-dev",
       "description": "RuneLite plugin development: dev client with Jagex account login, Plugin Hub Java 11 constraints, testing, and end-to-end Plugin Hub release flow."
+    },
+    {
+      "name": "marketing",
+      "source": "./plugins/marketing",
+      "description": "Promotional videos, GIFs and images for any software or product, built in code from its real assets, with native TikTok posts, YouTube videos and in-game demos."
     }
   ]
 }
