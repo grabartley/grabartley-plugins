@@ -95,7 +95,12 @@ Screens: `click wx wy [button]` (window-relative to the open `HandledScreen`), `
 Reading back: `world`, `inv`, `slots`, `screen`, `entities`, `threats`, `block x y z`, `scan x y z`,
 `find <block> <radius>`, `look`, plus whatever mirrors the mod keeps client-side.
 
-Session: `wait ticks`, `sshot <name>`, `guiscale n`, `mark <text>`, `abort`, `quit`.
+Session: `wait ticks`, `sshot <name>`, `burst <name> <count> <everyTicks>`, `guiscale n`,
+`mark <text>`, `abort`, `quit`, and `newworld <name> <seed>` from the title screen.
+
+`burst` saves `<name>-00.png`, `<name>-01.png` and so on while the next commands run, so queue it
+just before an action to see that action's animation frame by frame. `newworld` makes a survival
+world with commands allowed: say in the report that it skipped the world creation screen.
 
 Multiplayer: `connect <host:port>`, `leave`, `cmd <command>`, `chat <text>`, `sounds <regex>`,
 `keyup <name>` for a key held in a screen.
@@ -261,5 +266,7 @@ mod listens for can never arrive" is a finding, and the second one is what gets 
   evidence attached to a PR. Its live session shares this skill's inbox loop and adds `/qa`
   staging commands, an orbiting camera and contact sheets, which suit working through a long
   visual QA checklist in one launch
+- `pm-playtest-review`, which judges the whole mod as a game with this skill's driver and
+  writes the findings up as a review document with questions
 - `run-game-client` — plain manual launch when a human is driving
 - dev-workflow `build` — the flow both of these plug into
