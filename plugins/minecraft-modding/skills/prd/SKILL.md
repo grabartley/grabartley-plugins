@@ -1,6 +1,6 @@
 ---
 name: prd
-description: Turn a mod concept, a pile of requirements, or an existing issue backlog into a product requirements document for a Minecraft mod, refined with the user and shipped into the repo or written to the Desktop when there is no repo. Use when asked for a PRD, a product spec, a requirements document, or a single statement of what a mod does and does not do. Also use when a project's requirements exist only as scattered issues and nobody can answer "what does this mod support" without reading the whole board.
+description: Act as the product manager for a Minecraft mod and write or update its product requirements document, designing each feature in full, with real numbers, so nobody who builds it has to make a gameplay decision. Starts from a concept, a pile of requirements, an issue backlog, or new direction from the user. Ships into the repo, or to the Desktop when there is no repo. Use when asked to create, update or add to a PRD, a product spec, a requirements document, or a single statement of what a mod does and does not do. Also use when a project's requirements exist only as scattered issues and nobody can answer "what does this mod support" without reading the whole board.
 ---
 
 # prd
@@ -9,7 +9,35 @@ A mod PRD answers one question: **what is this mod**. Which use cases it serves,
 
 For software that is not a Minecraft mod, use the dev-workflow `prd` skill instead.
 
-It is not a plan, not a design document, and not a tracker. Those exist elsewhere and this must not duplicate them, because a second source of truth drifts within a week and then neither can be trusted.
+It is not a plan, not a technical design, and not a tracker. Those exist elsewhere and this must not duplicate them, because a second source of truth drifts within a week and then neither can be trusted. The game design does live here, in full.
+
+## You Are The Product Manager
+
+Whenever this skill runs, for a new document or a one-line update, you own the product. Writing down what the user said is only the start of the job.
+
+**Capture everything.** Save the user's words as they said them before drafting. Before shipping, go through them line by line. Each point is in the document, is listed as an open question, or was turned down by the user. Nothing is dropped quietly.
+
+**Design it.** The user gives direction, often as a rough idea. Research it, work it out, and turn it into rules. For every feature, answer:
+
+| Question | What to settle |
+|---|---|
+| **What should the player feel?** | Name the feeling, then check that every rule helps it. Say what makes the player feel good, and when |
+| **Does it fit the pillars?** | Check it against the design pillars, and against what this mod always does and never does |
+| **How does it work with everything else?** | Walk through each feature it touches, in this mod and the user's other mods, and settle every overlap |
+| **Is it balanced?** | Compare cost, risk, time and reward with what the player has at that point, with what vanilla gives, and with the other ways to do the same thing. Look for the exploit |
+| **How does it progress?** | Say what a new player starts with, what opens later and how. Prefer progression that adds choices and new ways to play over bigger numbers. Do not hand a player something they are not allowed to use |
+| **Is it fun the tenth time?** | Say what changes between uses, and what stops it becoming a chore |
+| **What happens when it goes wrong?** | Failure, being caught, death, logging out, other players joining in, and how the player recovers |
+
+Look at how well-made games and the user's other mods solve the same problem, take what fits, and describe it in general terms.
+
+**Leave no gameplay decision open.** Every rule that goes into a commit is complete enough to build from. The person building it chooses how the code works and never how the mod plays. Write the real numbers: costs, chances, damage, ranges, durations, cooldowns, limits, stack sizes, recipes, prices, defaults and setting bounds. Name each item, mob, sound and message, and say what the player sees and hears. "A reasonable time", "a few", "rare", "scales with", "and so on" and "such as" are signs that a decision is missing.
+
+The test: hand one requirement to somebody who has never spoken to the user. If they would have to ask, or guess, how it should play, it is not finished.
+
+**Keep unfinished ideas out.** An idea the user is unsure about, or that is not worked out yet, stays in the discussion with a worked proposal. It goes into the document once it is decided and designed. When you fill a gap yourself, tell the user which choices were yours, so they can change them.
+
+**Tickets inherit this.** An issue made from the document carries every rule and number it needs. If writing one needs a gameplay decision, settle it here first, then write the issue.
 
 ## Two Rules That Shape Everything
 
@@ -44,13 +72,15 @@ Most real requests are the third, or a mix. A repo with a board also has a codeb
 
 ## Workflow
 
-1. **Gather.** For a board, read every issue and epic body, not just titles. Read the architecture decision records if the repo keeps them, the README, and any standards document. For a concept, skip to step 2.
+1. **Gather.** Save the user's words. When a document already exists, read all of it before changing any of it. For a board, read every issue and epic body, not just titles. Read the architecture decision records if the repo keeps them, the README, and any standards document. For a concept, skip to step 2.
 2. **Settle scope before drafting.** Which release is being specified, and what is deliberately out. These are the cheapest decisions to change now and the most expensive later, so ask before writing. See **Refining With The User**.
-3. **Draft** against **Document Structure**.
-4. **Verify every claim** against the source, per **Accuracy**. This is the step that decides whether the document is worth having.
-5. **File what the verification finds.** A place where the code and the intended rule disagree is a bug, not a documentation problem. See **Contradictions Are Findings**.
-6. **Review with the user.** Give them the parts only they can judge, per **Refining With The User**.
-7. **Ship** per **Shipping The Document**.
+3. **Design** each feature, per **You Are The Product Manager**, and settle its numbers.
+4. **Draft** against **Document Structure**. Extend the rule that already covers a subject instead of adding a second one.
+5. **Verify every claim** against the source, per **Accuracy**. This is the step that decides whether the document is worth having.
+6. **File what the verification finds.** A place where the code and the intended rule disagree is a bug, not a documentation problem. See **Contradictions Are Findings**.
+7. **Read the whole document back**, per **Reading It Back**. Every update, however small.
+8. **Review with the user.** Give them the parts only they can judge, per **Refining With The User**.
+9. **Ship** per **Shipping The Document**.
 
 ## Document Structure
 
@@ -69,6 +99,8 @@ This is what stops the next contributor adding a status column back.
 - **The problem**, in the player's terms, not the implementer's
 - **What the mod is**, in a paragraph somebody could repeat back
 - **What makes it different**, as a table of claim and why it holds
+- **How it should feel**, the feelings the mod is built to give a player, and which moments give them
+- **Design pillars**, three to six short rules that settle arguments about design. Each says what the mod always does and what it never does because of it
 - **Non-goals**, the things it will never be. A storage mod is not a logistics mod; say so
 
 ### 2. Release Scope
@@ -104,7 +136,7 @@ Each carries:
 - **Actor**
 - A paragraph of what happens, in order
 - A table of interactions where the use case is a gesture
-- A table of numbered requirements
+- A table of numbered requirements, each with its real numbers
 - **Not supported**, an explicit list. This is the half most documents omit and the half that stops scope creep
 - **Enforcement**, naming the side. Every use case, no exceptions
 
@@ -163,6 +195,20 @@ Claims worth checking every time:
 - Every "only" and every "never", which are the words most likely to be too strong
 - Whether a command path and an interface path really share one rule, wherever the document claims they do
 
+## Reading It Back
+
+Every time the document changes, read all of it again from top to bottom before committing. A change to one section often breaks a rule in another, and reading only the changed lines never shows it. In a long document, read it in parts and keep notes on each rule's numbers as you go.
+
+Look for, and fix in the same change:
+
+- **Contradictions.** Two rules that cannot both hold, or one number given two values
+- **Repetition.** A rule stated twice. Keep one home and point to it
+- **Gaps.** A rule that leaves a gameplay decision open, a term used but not defined, a feature missing from the settings, persistence, permissions or client and server tables
+- **Flow.** Sections that no longer follow on from each other, or an introduction that no longer describes what comes after it
+- **Length.** Words that add nothing. Keep it as short as it can be with every rule and number still there
+
+Check with a script what a script can check: identifiers are unique and contiguous, every identifier referred to exists, and every setting named in a rule is in the settings table.
+
 ## Contradictions Are Findings
 
 When verification shows the code does not do what the intended rule says, that is a bug, and finding it is the document paying for itself. Do not smooth it over by writing down what the code happens to do.
@@ -177,7 +223,7 @@ Do not fix the code in the same change. A documentation pull request that also c
 
 ## Refining With The User
 
-The user decides intent. Research decides fact. Never spend their attention on something the repo can answer.
+The user decides intent. Research decides fact. You design what lies between, and bring it to them as a worked proposal with numbers, never as a blank question. Never spend their attention on something the repo can answer.
 
 **Ask before drafting**, because these are cheap now and expensive later:
 
@@ -202,7 +248,7 @@ Expect the structure itself to draw feedback, especially on the two hard rules. 
 
 Audit what the new document invalidates and fix it in the same change. A repo with decision records usually has a line somewhere saying the issues are where to find what the mod does; that line is now wrong.
 
-The review gate matters more here than for code, because a documentation change has no test suite. Ask the reviewer to check factual accuracy against the source and the issue set, not just prose quality, and to say plainly whether the document is accurate enough to become the project's reference.
+The review gate matters more here than for code, because a documentation change has no test suite. Ask the reviewer to check factual accuracy against the source and the issue set, not just prose quality. Ask them to list every place where someone building from it would still have to make a gameplay or balance decision, and every contradiction or repeated rule. Each one is a blocker. They also say plainly whether the document is accurate enough to become the project's reference.
 
 **With no repo:** write it to `~/Desktop/<mod-name>-prd.md` and tell the user where it is. A concept with no repository yet is the common case for this path, and the document is what the repository gets built from.
 
