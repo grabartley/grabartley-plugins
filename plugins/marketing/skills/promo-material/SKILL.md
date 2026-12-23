@@ -55,7 +55,7 @@ Read [references/studio.md](references/studio.md) before writing a film. For Tik
 1. Write the lines in `films/<film>/script.json`, make several voice takes, and cut the best one. Let the voice's real timing set the cuts.
 2. Write `film.js`. Look at sheets of still frames early and often, before any full render.
 3. Write `score.py` from nothing for this piece: its own tempo, key, instruments and structure.
-4. Render a draft, review it as below, then render the outputs.
+4. Render a draft, review it as below, then render the outputs. After a fix, build again: only the shots that changed are rendered.
 
 ## 5. Review
 

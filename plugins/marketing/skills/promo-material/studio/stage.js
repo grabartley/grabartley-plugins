@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Engine } from './engine.js';
+import { fingerprint } from './fingerprint.js';
 import { footageReady, setFont, setFrameStart } from './kit.js';
 
 const readJson = async url => {
@@ -85,9 +86,10 @@ export async function start() {
     shot.update = await shot.build(shot.world, shot.overlay);
   }
 
+  const shotAt = t => shots.find(shot => t >= shot.from - 1e-6 && t < shot.to - 1e-6) || shots.at(-1);
   window.outside = {};
   window.renderAt = async (t, samples) => {
-    const current = shots.find(shot => t >= shot.from - 1e-6 && t < shot.to - 1e-6) || shots.at(-1);
+    const current = shotAt(t);
     for (const shot of shots) shot.world.visible = shot.overlay.visible = shot === current;
     setFrameStart(t);
     const update = now => {
@@ -102,4 +104,5 @@ export async function start() {
     for (const string of textOutside(current.overlay, safe)) window.outside[string] ??= t;
     return engine.pixels();
   };
+  window.fingerprintAt = async t => ({ shot: shots.indexOf(shotAt(t)), print: Array.from(fingerprint(await window.renderAt(t, 1), engine.width, engine.height)) });
 }
