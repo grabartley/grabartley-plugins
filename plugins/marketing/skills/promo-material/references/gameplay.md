@@ -1,4 +1,6 @@
-# Gameplay demos and screen recordings
+# Recorded footage
+
+Use this only when the user asked for in-game footage or a screen recording. Every other video, demos included, is 3D animation.
 
 A demo shows a real feature working, recorded from the real product, with the same care for idea, sound and cutting as any other film. The recording is the star, and drawn shots may support it: a title, a diagram, a close-up of an item.
 

@@ -1,6 +1,6 @@
 ---
 name: promo-material
-description: Make promotional videos, GIFs and images for any software or product, such as a mod, plugin, game, app or library, including native TikTok posts, YouTube videos at 1440p or 1080p, Shorts, thumbnails and in-game demos of gameplay features. Use when asked for a promo, trailer, launch film, teaser, demo, showcase, TikTok, Short, GIF, banner, thumbnail or any other marketing visual.
+description: Make promotional videos, GIFs and images for any software or product, such as a mod, plugin, game, app or library, including native TikTok posts, YouTube videos at 1440p or 1080p, Shorts, thumbnails and demos of features. Videos are 3D animation unless the user asks for something else, such as in-game footage. Use when asked for a promo, trailer, launch film, teaser, demo, showcase, TikTok, Short, GIF, banner, thumbnail or any other marketing visual.
 ---
 
 # Promo Material
@@ -9,7 +9,11 @@ description: Make promotional videos, GIFs and images for any software or produc
 
 When you hand any part of this to another agent, tell it that it is the creative director of that part, and give it the treatment.
 
-Every piece is written in code and rendered frame by frame, using the product's real assets, with its own voiceover, music and sound. `studio/` is the workshop: a renderer, a sound kit and a build script that checks what it makes.
+Every piece is written in code and rendered frame by frame, using the product's real assets, with its own voiceover, music and sound.
+
+**Every video is clean, professional 3D animation, unless the user says otherwise.** This covers TikToks and videos that show how a feature works. Build the scenes from the product's real models and textures, light them, and animate them. Never use in-game footage or a screen recording unless the user asks for footage. A request for a gameplay video, a demo or an influencer-style post is not a request for footage: animate the gameplay in 3D.
+
+`studio/` is the workshop: a renderer, a sound kit and a build script that checks what it makes.
 
 ## What to make
 
@@ -19,7 +23,8 @@ Take the kind, size, length, count and style from the request, and follow every 
 |---|---|
 | Video | One film of about 25 s, 1920x1080 at 60 fps, with voiceover, original music and sound effects |
 | TikTok | 9:16 at 1080x1920, 12 to 20 s, one post unless more are asked for, each with its own idea |
-| In-game demo | About 30 s of real recorded gameplay, 1920x1080 at 60 fps, one feature |
+| Demo | About 30 s of one feature in use, in 3D animation, 1920x1080 at 60 fps |
+| Recorded footage | Only when the user asks for footage: about 30 s, 1920x1080 at 60 fps, one feature |
 | GIF | A 2 to 5 s loop, 800 px wide, 25 fps, under 10 MB |
 | Image | 1920x1080 PNG |
 
@@ -48,7 +53,7 @@ Work in `<repo>/.claude/tmp/promo/<name>/`, once `git check-ignore` confirms the
 
 Check now that a voice is available, because the script's timing depends on it. Use a connected voice generator, such as ElevenLabs. Otherwise use `voice.py`, which needs the user's `GEMINI_API_KEY` in the environment. Never search other apps' settings for a key. With neither, tell the user, and carry the words in captions.
 
-Read [references/studio.md](references/studio.md) before writing a film. For TikTok, Shorts or YouTube, also read [references/platforms.md](references/platforms.md). For recorded gameplay or a screen recording, also read [references/gameplay.md](references/gameplay.md).
+Read [references/studio.md](references/studio.md) before writing a film. For TikTok, Shorts or YouTube, also read [references/platforms.md](references/platforms.md). Only when the user asked for footage, also read [references/gameplay.md](references/gameplay.md).
 
 ## 4. Build
 
@@ -65,7 +70,7 @@ Review as the creative director, not the person who built it. Look at the sheets
 - Each shot says one thing and is readable without sound.
 - Words never cover the subject, and the subject never leaves the frame.
 - Every setting is designed for this piece. A plain backdrop, an empty field or a default scene is a fail, unless being bare is the idea.
-- Nothing pops, clips, floats, or sits still for no reason.
+- Nothing pops, clips, floats, or sits still for no reason. Check at full size that everything standing touches the ground.
 - It would be hard to mistake this for the last piece you made.
 
 `build.mjs` must print PASS for every output. It checks size, length, sound, file size, black frames and text outside the safe area. `mix.py` checks loudness and that every line can be heard. Fix the film when a check fails, not the check.
