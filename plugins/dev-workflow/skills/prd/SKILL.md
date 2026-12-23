@@ -231,5 +231,6 @@ The review gate matters more here than for code, because a documentation change 
 
 - `build`, which ships the document into a repo through the full issue, worktree, and review flow
 - `create-issue`, for the gaps verification finds and for requirements no issue owns yet
+- `prd-gap-audit`, which checks the code against the finished document
 - `config`, for confirming the repo is configured
 - minecraft-modding `prd`, the same process specialised for Minecraft mods
