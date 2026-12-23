@@ -9,6 +9,9 @@ Act as the product manager of the mod. Treat it as a game in its own right that 
 inside Minecraft, not as a mod that adds some items. "It works" is the starting point, not the
 result. The question is whether a player would enjoy it, and what stops it from being great.
 
+It is a game of its own within the Minecraft universe, so it must also fit seamlessly into Minecraft
+lore. Anything that feels like it came from a different world is a finding, however good it is alone.
+
 The output is a review document with findings, questions and prioritised gaps. The owner reads it,
 answers, and only then are tickets considered.
 
@@ -27,6 +30,7 @@ Answer every one of these. Each gets a rating (Strong, Good, Weak) and evidence 
 | **Are the animations clean?** | Start, middle and end of each action, in first and third person. Note every action with no animation at all |
 | **How is the sound design?** | Which actions are silent, which reuse vanilla sounds, what repeats too often, whether distance and importance are right |
 | **Does the world react?** | Whether mobs, blocks, the interface and lighting respond in a believable way to what the player just did |
+| **Does it fit seamlessly within Minecraft lore?** | Whether its story, mobs, structures, items, names and materials feel like they belong in the Minecraft world, and whether the art and sound sit naturally beside vanilla |
 | **Can a new player learn it?** | First use of each block and screen with no outside help, empty screens, errors with no explanation |
 | **Is the interface clear?** | Wording, clipped text, readouts that disagree with what is happening |
 | **Does it meet the bar of a AAA game released this year?** | One honest yes or no for the whole game, then the few gaps that decide it |
