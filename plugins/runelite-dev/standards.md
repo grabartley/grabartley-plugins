@@ -1,6 +1,6 @@
 # RuneLite plugin standards
 
-Only for files in a RuneLite plugin.
+Only for files in a RuneLite plugin, on top of the [general standards](../dev-workflow/standards.md).
 
 - **`src/main` compiles at Java 11**, set by the Plugin Hub: no records, switch expressions, text blocks, pattern-matching `instanceof` or `Stream.toList()`. Tests run on Java 17 and may use anything.
 - **No comments at all** in Java source where Checkstyle bans them, javadoc included. Reshape the code or put the reasoning in `docs/`. Build scripts, workflows, property files and Python tooling may keep theirs.

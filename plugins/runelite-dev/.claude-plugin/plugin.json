@@ -1,7 +1,7 @@
 {
   "name": "runelite-dev",
   "description": "RuneLite plugin development: dev client with Jagex account login, Plugin Hub Java 11 constraints, testing, and end-to-end Plugin Hub release flow.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "author": {
     "name": "Graham Bartley",
     "url": "https://github.com/grabartley"
