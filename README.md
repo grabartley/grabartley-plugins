@@ -104,7 +104,7 @@ Promotional material for any software or product.
 
 | Skill | What it does |
 |---|---|
-| `promo-material` | Direct and make videos, GIFs and images from a product's real assets, including TikTok posts, YouTube videos and feature demos, in 3D animation with voiceover, music and sound |
+| `promo-material` | Direct and make videos, GIFs and images from a product's real assets, including TikTok posts, YouTube videos and feature demos, in 3D animation with voiceover, music and sound. Can film real Old School RuneScape places and characters |
 
 ## Contributing changes
 
