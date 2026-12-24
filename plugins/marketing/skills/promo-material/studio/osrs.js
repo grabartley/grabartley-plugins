@@ -92,7 +92,7 @@ export function surface(options = {}, { vertex = '', fragment = '', alpha = fals
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${pars}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb = pow(diffuseColor.rgb, vec3(2.2));\n${alpha ? 'diffuseColor.a *= vAlpha;' : ''}${fragment}`)
-      .replace('#include <opaque_fragment>', `#include <opaque_fragment>\n${FOG}\n${film.finish}`);
+      .replace('#include <opaque_fragment>', `#include <opaque_fragment>\nif (!isOrthographic) {${FOG}\n${film.finish}}`);
   };
   material.customProgramCacheKey = () => [vertex, fragment, alpha, film.finish].join('|');
   return material;

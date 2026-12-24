@@ -146,15 +146,35 @@ class MapExport {
     {.25f, .75f}
   };
 
-  static void map(String name, int cx, int cy, int R) throws Exception {
-    UnderlayManager um = new UnderlayManager(GameCache.store);
+  private static UnderlayManager um;
+  private static OverlayManager om;
+  private static ObjectManager ob;
+
+  private static void loadDefinitions() throws IOException {
+    if (um != null) return;
+    um = new UnderlayManager(GameCache.store);
     um.load();
-    OverlayManager om = new OverlayManager(GameCache.store);
+    om = new OverlayManager(GameCache.store);
     om.load();
-    ObjectManager ob = new ObjectManager(GameCache.store);
+    ob = new ObjectManager(GameCache.store);
     ob.load();
+  }
+
+  static void map(String name, int cx, int cy, int R) throws Exception {
     Seen s = new Seen();
     Map<String, Bucket> m = new TreeMap<>();
+    int objects = build(s, m, cx, cy, R), x0 = cx - R, y0 = cy - R, N = 2 * R;
+    ByteBuffer hb = ByteBuffer.allocate(4 * (N + 1) * (N + 1)).order(ByteOrder.LITTLE_ENDIAN);
+    for (int k = 0; k <= N; k++)
+      for (int i = 0; i <= N; i++) hb.putFloat(-s.h(0, x0 + i, y0 + k) / 128f);
+    Files.write(GameCache.out.resolve(name + ".height"), hb.array());
+    writeBuckets(
+        name, m, ",\"cx\":" + cx + ",\"cy\":" + cy + ",\"R\":" + R + ",\"objects\":" + objects);
+  }
+
+  /** Fills the buckets with the ground and objects of a square, and returns how many objects. */
+  static int build(Seen s, Map<String, Bucket> m, int cx, int cy, int R) throws Exception {
+    loadDefinitions();
     int x0 = cx - R, y0 = cy - R, N = 2 * R;
     float[][] heights = new float[N + 1][N + 1];
     StringBuilder grass = new StringBuilder();
@@ -338,12 +358,7 @@ class MapExport {
         System.out.println("object " + l.getId() + " type " + t + " " + e);
       }
     }
-    ByteBuffer hb = ByteBuffer.allocate(4 * (N + 1) * (N + 1)).order(ByteOrder.LITTLE_ENDIAN);
-    for (int k = 0; k <= N; k++)
-      for (int i = 0; i <= N; i++) hb.putFloat(-s.h(0, x0 + i, y0 + k) / 128f);
-    Files.write(GameCache.out.resolve(name + ".height"), hb.array());
-    writeBuckets(
-        name, m, ",\"cx\":" + cx + ",\"cy\":" + cy + ",\"R\":" + R + ",\"objects\":" + objects);
+    return objects;
   }
 
   static long key(Location l) {
