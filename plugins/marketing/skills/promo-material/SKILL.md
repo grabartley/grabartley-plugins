@@ -32,9 +32,16 @@ A YouTube video is 1440p when asked for, 1080p otherwise. Defaults cover product
 
 ## 1. Learn the product
 
-Read the README, docs, changelog and the real assets: models, textures, sounds, screenshots, logo. List the facts the piece may state, each with where it came from. Claim nothing else. Check licences on anything the product does not own, and add any disclaimer a platform or trademark owner requires.
+Always research the product in depth before thinking of an idea. The README is where this starts, not where it ends:
 
-Look for what is surprising, funny or beautiful about it. That is the raw material for the idea.
+- Read the full docs, requirements, changelog and the real assets: models, textures, sounds, screenshots, logo.
+- Read the code or data behind anything the piece may show, so you know exactly what happens, in what order, and what it looks like.
+- Read the words the product itself uses, such as its dialogue, names, item text and error messages.
+- Find what people do with it and how they feel about it: issues, reviews, comments, or using it yourself.
+
+List the facts the piece may state, each with where it came from. Claim nothing else. Check licences on anything the product does not own, and add any disclaimer a platform or trademark owner requires.
+
+Look for what is surprising, funny or beautiful about it, and for the situations it puts people in: what they want, what goes wrong, who gets in the way. That is the raw material for the idea. The facts are for you. They are never the script.
 
 ## 2. Find a new idea
 
@@ -43,7 +50,7 @@ Do this for every piece, including each post in a batch. Read [references/direct
 1. Find earlier work: every `studio/films/*/treatment.md` under `<devDir>/*/.claude/tmp/promo/*/` (`github.devDir` from the `config` skill, default `~/dev`) and `~/Desktop/*/`, and any earlier videos the user points to.
 2. Write three concepts that differ in kind, not in wording. Each names its hook, format, visual world or location, camera, pacing and sound.
 3. Drop any concept that shares its hook, format or visual world with earlier work, or that would fit another product just as well.
-4. Pick the strongest and write its treatment: the concept in two sentences, those choices, and a shot list with times. Mention the pick to the user in a line and carry on. Wait for an answer only if they asked to choose. Save it as `films/<film>/treatment.md` once the studio is set up, so the next piece can avoid it.
+4. Pick the strongest and write its treatment: the concept in two sentences, those choices, the script, and a shot list with times. Write the script by "Write the script" in [direction.md](references/direction.md). Mention the pick to the user in a line and carry on. Wait for an answer only if they asked to choose. Save it as `films/<film>/treatment.md` once the studio is set up, so the next piece can avoid it.
 
 `studio/films/example` shows how the tools work. Never reuse its shots, colours, words or music.
 
@@ -61,7 +68,7 @@ Skip this unless the piece is Old School RuneScape animation, such as for a Rune
 
 ## 4. Build
 
-1. Write the lines in `films/<film>/script.json`, make several voice takes, and cut the best one. Let the voice's real timing set the cuts.
+1. Check the script against "Write the script" in [direction.md](references/direction.md) once more, since a weak script cannot be saved by the render. Put the lines in `films/<film>/script.json`, make several voice takes, and cut the best one. Let the voice's real timing set the cuts.
 2. Write `film.js`. Look at sheets of still frames early and often, before any full render.
 3. Write `score.py` from nothing for this piece: its own tempo, key, instruments and structure.
 4. Render a draft, review it as below, then render the outputs. After a fix, build again: only the shots that changed are rendered. After a fix to a model or a shared file, build every output, so covers and thumbnails get it too.
@@ -71,6 +78,8 @@ Skip this unless the piece is Old School RuneScape animation, such as for a Rune
 Review as the creative director, not the person who built it. Look at the sheets as someone who has never heard of the product, then fix the three weakest moments. Repeat until none is embarrassing.
 
 - **The first three seconds get the hardest look.** They are where these films tend to be weakest. Show the most striking thing in the first second, moving and in full colour. Any set-up is over by three seconds.
+- Read the script on its own, start to finish. If it lists or explains features, or could be pasted into a README, rewrite it.
+- If it is meant to be funny, play it at full speed and check the timing of every joke. Cut any joke that does not land or makes you wince.
 - Each shot says one thing and is readable without sound.
 - Words never cover the subject, and the subject never leaves the frame.
 - Every setting is designed for this piece. A plain backdrop, an empty field or a default scene is a fail, unless being bare is the idea.
@@ -85,6 +94,7 @@ Send the finished files, with a smaller copy if one is over the 30 MB that phone
 
 ## Rules
 
+- Never list features, in the voiceover, the captions or the shots. Every script is a narrative written on purpose, and the features are seen happening inside it. Never reword a README or docs into a script.
 - Show only what the product really does. Never fake a feature, review, number or quote.
 - Do not generate pictures or footage with an AI model unless the user asks. The product's own assets are the point.
 - Ask before downloading music, footage or fonts, giving the name, source, licence and size. Credit them in `post.md`.

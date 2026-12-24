@@ -6,7 +6,7 @@ You are the creative director. The studio can draw anything three.js and a canva
 
 Two pieces feel the same when these match, however different the details are. Pick each one for this product, and move at least four of them away from the last piece.
 
-- **Format**: who is telling this, and how? A demonstration, a story with one character, a fake documentary, a question answered, a race against a clock, one unbroken shot, a before and after, a list, a joke with a punchline, an instruction manual, a love letter, a scale that keeps growing, a day in the life, something going wrong.
+- **Format**: who is telling this, and how? A demonstration, a story with one character, a fake documentary, a question answered, a race against a clock, one unbroken shot, a before and after, a joke with a punchline, an instruction manual, a love letter, a scale that keeps growing, a day in the life, something going wrong.
 - **Visual world**: a clean studio is one option of hundreds. Miniature set, paper cut-out, blueprint, night with one light, pixel art, wireframe, a desk seen from above, the inside of a machine, pure typography, a map, a comic page, the product's own world.
 - **Setting**: every shot happens somewhere, chosen for what it says. Give it a time, a mood, depth and something going on around the subject. An empty backdrop must be a decision, not a default.
 - **Camera**: locked off, one slow push, handheld, top down, side-scrolling, whip pans, orbit, first person, extreme close-ups only.
@@ -25,6 +25,33 @@ These lists are prompts, not a menu. The best answer usually is not on them.
 - Is there a moment people would describe to a friend? Build toward that.
 - What is the first frame? If it is a logo, a title or an empty background, find another.
 - What would a tired viewer expect next? Do something else at least once.
+
+## Write the script
+
+A script that reads out features is a failure, however good the picture is. So is one that explains rules in order, or puts a character's voice on top of a feature list. Showcase the product by building a story in which its features happen.
+
+- Give someone a want, put something in the way, and let it change by the end. This holds for a 15 second post too.
+- Decide who is speaking, to whom, and why they are saying this now. Each line is something that person would really say.
+- Let the picture show the feature and the line do another job: a threat, a boast, a lie, a regret, a joke. If the line describes what is on screen, change the line.
+- Each line follows from the one before with "so" or "but". If the lines could be put in any order, it is a list.
+- Show plenty of the product. A good story with too little of it on screen is a short film, not a promo. Someone who has never heard of it should finish knowing what it is and wanting it.
+- Match the tone to the product, and put the viewer in it where you can. In a set, vary who the viewer gets to be and who speaks.
+- Write for the ear. Short lines, plain words, and room for silence. Read them aloud.
+- Name the product and say what to do next at the end, in the same voice as the rest.
+
+Test it by covering the picture and reading only the lines. They should sound like a person in a situation. Then cover the lines and look only at the shots. They should show what the product does.
+
+## When it is funny
+
+Comedy needs more care than anything else here. A joke that misses is worse than no joke.
+
+- **Timing is the joke.** Set it up quickly, hold still for a beat, then show the punchline. Cut on it or just after it. Work out each pause to the frame, against the real voice take, and try it shorter and longer.
+- **Leave silence.** Drop the music and stop the camera before a punchline. A look held a moment too long is often funnier than a line.
+- **Play it straight.** The characters never know they are in a comedy. The humour comes from the situation and from how seriously they take it.
+- **Let the picture deliver it.** Say one thing and show another. Never explain a joke, repeat it or point at it.
+- **Build.** Each joke is bigger or stranger than the last, and the final one changes how the earlier ones look.
+- **Use what is true.** The best jokes come from how the product really behaves, so they could not be about anything else.
+- **Never be cringe.** No memes, slang or trends used to look young, no winking at the camera, no zany voices, no comedy sound effects, no jokes about being an advert. If a line sounds like a brand trying to be funny, cut it.
 
 ## Craft that suits any idea
 
