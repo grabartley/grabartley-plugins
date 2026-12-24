@@ -101,6 +101,7 @@ export default async function film(stage) {
 - **`scatter`** grows grass on green ground and pebbles on paths, in the ground's own colours. It is most of the difference between a game screenshot and a film. Use a radius of 20 to 30 around the subject. It adds to the map, so call it once for each spot.
 - **Framing**: measure each character's height from its posed `points`, and set the distance from that, so a dwarf and a troll fill the same share of the picture. Raised weapons count towards the height, so take them off by eye. Open sky or a view behind the head beats a wall.
 - **Chat-heads** are about 1 tile tall and face the camera at turn 0. For a dialogue box, stand the head at `(0, 0, 0)` with the camera at `(0, 0.3, 3)` looking at `(0, 0.2, 0)`, `fov` 35.
+- **Swapping what a character holds**: the hand is often part of the weapon or shield model, so taking the item away can take the hand with it. Render the character before and after, and check that both hands are still there and closed around the new item.
 - **Chat-heads in the overlay**: the overlay camera is flat, so scale the head to pixels and set its materials to `transparent = true`. Without that it is drawn before the dialogue box and hidden by it. Keep a head taller than about 900 pixels at a `z` below 0, or the front of the face is cut off.
 - **A map in several shots**: load it once, call `world.add(place.group)` inside the function the shot returns, and it moves to whichever shot is drawing.
 - **`pose`** loops. Blend with `pose(['stand', t], ['wave', t, weight])`, and pass `true` as the fourth value to hold the last frame. `length('wave')` gives a clip's seconds. Offset the time for each member of a crowd so they do not move together.
@@ -144,6 +145,7 @@ stage.shot(8, 9.5, async (group, overlay) => {
 ## 5. Check
 
 - Compare one still with the real place. Nothing should be missing, floating or mirrored.
+- For the fresh review, the reference pictures are plain renders of each character's unedited export, doing the same animations, at 3840x2160 so hands can be compared.
 - Look at two stills of each character half a second apart, to see that it moves.
 - Models change with game updates, so export again if the user says something looks out of date.
 - **Dialogue** must be the character's real words. Copy them from the wiki's `Transcript:` pages.

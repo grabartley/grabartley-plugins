@@ -71,9 +71,13 @@ Skip this unless the piece is Old School RuneScape animation, such as for a Rune
 1. Check the script against "Write the script" in [direction.md](references/direction.md) once more, since a weak script cannot be saved by the render. Put the lines in `films/<film>/script.json`, make several voice takes, and cut the best one. Let the voice's real timing set the cuts.
 2. Write `film.js`. Look at sheets of still frames early and often, before any full render.
 3. Write `score.py` from nothing for this piece: its own tempo, key, instruments and structure.
-4. Render a draft, review it as below, then render the outputs. After a fix, build again: only the shots that changed are rendered. After a fix to a model or a shared file, build every output, so covers and thumbnails get it too.
+4. Render a draft, do your own review as below, then render the outputs. After a fix, build again: only the shots that changed are rendered. After a fix to a model or a shared file, build every output, so covers and thumbnails get it too.
 
 ## 5. Review
+
+The work goes through two reviews: yours, then one by someone who has never seen it. Nothing reaches the user until it passes both.
+
+### Your review
 
 Review as the creative director, not the person who built it. Look at the sheets as someone who has never heard of the product, then fix the three weakest moments. Repeat until none is embarrassing.
 
@@ -83,19 +87,30 @@ Review as the creative director, not the person who built it. Look at the sheets
 - Each shot says one thing and is readable without sound.
 - Words never cover the subject, and the subject never leaves the frame.
 - Every setting is designed for this piece. A plain backdrop, an empty field or a default scene is a fail, unless being bare is the idea.
-- Nothing pops, clips, floats, or sits still for no reason. Check at full size that everything standing touches the ground.
+- Nothing pops, clips, floats, or sits still for no reason. Check at full size that everything standing touches the ground, and that everything held is a believable size and gripped by the hand.
 - It would be hard to mistake this for the last piece you made.
 
 `build.mjs` must print PASS for every output. It checks size, length, sound, file size, black frames, text outside the safe area, and that every spoken line is in the video. `mix.py` checks loudness and that every line stands clear of the music. Fix the film when a check fails, not the check.
 
+### The fresh review
+
+You cannot judge your own work fairly, because by the end you are looking for reasons it is finished. So start a new agent to review the final files. Do this for every film, image, thumbnail and GIF, and never use a fork, which knows everything you know.
+
+1. Give it [references/reviewer.md](references/reviewer.md) to follow word for word, the full-size files under plain names such as `a.jpg`, the user's own words, three or more real examples of the same kind of work, and reference pictures of each character and object as the product itself shows it, with nothing you changed or added. Say nothing about your idea, your fixes, your doubts or how far along it is.
+2. **Any FAIL blocks that file.** Fix every fault it found, and any note that makes the piece better, then review again with another new agent. Never argue a fault away, and never pass one on to the user as a weak point.
+3. After three fails, the approach is wrong. Start that piece again another way, or drop it. When only one of two pieces passes, hand over one and say the other did not make it.
+
+If you cannot start another agent, follow the same file yourself on crops of the full-size work, and tell the user that nobody else checked it.
+
 ## 6. Hand over
 
-Send the finished files, with a smaller copy if one is over the 30 MB that phones accept. Run `heard.py` on that copy too. For a post, include `post.md` with its title or caption, description, tags and credits. Say in a few lines what the idea was, what was checked, and that the sound was measured and not heard. Keep the work folder so changes are quick.
+Send only files that passed the fresh review, with a smaller copy if one is over the 30 MB that phones accept. Run `heard.py` on that copy too. For a post, include `post.md` with its title or caption, description, tags and credits. Say in a few lines what the idea was, what was checked, anything that was dropped, and that the sound was measured and not heard. Keep the work folder so changes are quick.
 
 ## Rules
 
 - Never list features, in the voiceover, the captions or the shots. Every script is a narrative written on purpose, and the features are seen happening inside it. Never reword a README or docs into a script.
 - Show only what the product really does. Never fake a feature, review, number or quote.
+- Never show the user something with a fault you know about. Fix it or leave it out.
 - Do not generate pictures or footage with an AI model unless the user asks. The product's own assets are the point.
 - Ask before downloading music, footage or fonts, giving the name, source, licence and size. Credit them in `post.md`.
 - Never post, upload or publish anything. The user does that.
