@@ -59,16 +59,17 @@ Read per the `config` skill:
 	required, one per plugin touched:
 	```bash
 	claude plugin marketplace update grabartley-plugins
-	claude plugin update <plugin>@grabartley-plugins
+	claude plugin update <plugin>@grabartley-plugins --scope user
 	```
 	The first refreshes the marketplace catalog only. The second bumps the installed plugin, which
 	is what actually serves the skill files. Running only the first leaves the old version cached
-	and the merged change dead on this machine.
+	and the merged change dead on this machine. Keep `--scope user`: sessions load the version in the
+	user record, and without the flag a repo with its own record gets that updated instead.
 10. **Verify the bump landed** before reporting success:
 	```bash
-	ls ~/.claude/plugins/cache/grabartley-plugins/<plugin>/
+	jq -r '.plugins["<plugin>@grabartley-plugins"][] | select(.scope == "user").version' ~/.claude/plugins/installed_plugins.json
 	```
-	The new version must be listed. Cached skills live at
+	It must print the new version. Cached skills live at
 	`~/.claude/plugins/cache/grabartley-plugins/<plugin>/<version>/skills/<skill>/SKILL.md`, so
 	grep one for the text just merged when a change needs proving.
 11. **Hand off the reload.** Ask the user to run `/reload-plugins`, which applies the update in
