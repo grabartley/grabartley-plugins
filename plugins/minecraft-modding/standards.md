@@ -1,6 +1,6 @@
 # Minecraft mod standards
 
-Only for files in a mod or the shared library.
+Only for files in a mod or the shared library, on top of the [general standards](../dev-workflow/standards.md).
 
 ## Across mods
 
@@ -25,7 +25,7 @@ Design for a dedicated server with many players. Single player is a server with 
 ## Settings
 
 - **An operator can set every option from the command line**, with no client mod. Screens share the commands' validation.
-- Declare each setting once, with its default and bounds, on the shared `config` module. A mod not on it yet uses an immutable `record` with `DEFAULT_` constants and bounds, as Loot Lock and Dogs Unleashed do.
+- Declare each setting once, with its default and bounds, on the shared `config` module. A mod not on it yet uses an immutable `record` with `DEFAULT_` constants and bounds, as Dogs Unleashed does.
 - Save as JSON in the world folder. Load before the server is constructed if a value is needed that early, otherwise at server start.
 - Missing file: write defaults. Malformed file: use defaults, log it and keep the broken file. Out of range: clamp on load, refuse on edit.
 - Changing a setting needs permission level 2 and syncs to connected clients.
@@ -56,7 +56,7 @@ Design for a dedicated server with many players. Single player is a server with 
 
 - Work with vanilla content wherever possible, and say so where a feature can't.
 - Mod Menu, EMI and JEI are optional. The mod runs without them, and no class naming their types loads when they are absent. Never suggest a mod it does not integrate with.
-- Players may run Minimal particles. Geometry and sound carry meaning, particles only decorate.
+- Players may run Minimal particles or any GUI scale. Geometry and sound carry meaning, particles only decorate.
 
 ## Art, sound and text
 
