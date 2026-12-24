@@ -1,7 +1,7 @@
 """Make voice takes, then cut one take into its lines and place them on the timeline.
 
 python3 voice.py <film> speak [takes]   needs GEMINI_API_KEY, adds vo/take1.wav, take2.wav and so on
-python3 voice.py <film> cut <take>      reads any audio file, writes vo/cut.wav and cues.json
+python3 voice.py <film> cut <take>      reads any audio file, writes vo/cut.wav, vo/cut.json and cues.json
 
 Everything is read from and written to films/<film>/, so take paths start there.
 """
@@ -79,12 +79,34 @@ def find_lines(samples, lines):
     return [tuple(line.get("source", span)) for line, span in zip(lines, found)]
 
 
+def faster(piece, pace):
+    command = ["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(RATE), "-ac", "1", "-i", "-", "-af", f"atempo={pace}", "-f", "f32le", "-"]
+    return np.frombuffer(subprocess.run(command, input=piece.astype(np.float32).tobytes(), capture_output=True, check=True).stdout, np.float32).astype(float)
+
+
+def level(piece):
+    frames = piece[: len(piece) // WINDOW * WINDOW].reshape(-1, WINDOW)
+    power = (frames**2).mean(axis=1)
+    return float(np.sqrt(power[power > power.max() * 0.01].mean()))
+
+
+def require_cut(film):
+    """Stop unless the film's voice was cut from its current lines. Returns whether the film is spoken at all."""
+    script = json.loads(pathlib.Path("script.json").read_text())
+    if not script.get("lines") or script.get("voice") is False:
+        return False
+    made = pathlib.Path("vo/cut.json")
+    if not (pathlib.Path("vo/cut.wav").exists() and made.exists() and json.loads(made.read_text()) == script["lines"]):
+        sys.exit(f'FAILED\n{film} has lines but no voice cut from them: run voice.py {film} cut <take>, or set "voice": false for captions alone')
+    return True
+
+
 def check(lines, spans, duration):
     problems = []
     rates = [sum(c.isalnum() for c in line["text"]) / (end - start) for line, (start, end) in zip(lines, spans)]
     typical = float(np.median(rates))
     for i, (line, (start, end), rate) in enumerate(zip(lines, spans, rates)):
-        finish = line["at"] + end - start
+        finish = line["at"] + (end - start) / line.get("pace", 1)
         limit = lines[i + 1]["at"] if i + 1 < len(lines) else duration
         print(f"{line['name']:12} take {start:6.2f} to {end:6.2f}   film {line['at']:6.2f} to {finish:6.2f}   {rate:4.1f} letters/s")
         if finish > limit:
@@ -101,20 +123,26 @@ def cut(script, path):
     if problems:
         sys.exit("FAILED\n" + "\n".join(problems))
     out, cues = np.zeros(int(duration * RATE)), {}
+    typical = float(np.median([level(samples[int(start * RATE) : int(end * RATE)]) for start, end in spans]))
     for line, (start, end) in zip(lines, spans):
         lead = min(0.05, start, line["at"])
         piece = samples[int((start - lead) * RATE) : int((end + 0.1) * RATE)].copy()
+        piece *= np.clip(typical / level(piece), 0.5, 3)
+        pace = line.get("pace", 1)
+        if pace != 1:
+            piece, lead = faster(piece, pace), lead / pace
         fade_in, fade_out = int(0.015 * RATE), int(0.06 * RATE)
         piece[:fade_in] *= np.linspace(0, 1, fade_in)
         piece[-fade_out:] *= np.linspace(1, 0, fade_out)
         first = int((line["at"] - lead) * RATE)
         piece = piece[: len(out) - first]
         out[first : first + len(piece)] += piece
-        cues[line["name"]] = {"at": line["at"], "end": round(line["at"] + end - start, 3)}
+        cues[line["name"]] = {"at": line["at"], "end": round(line["at"] + (end - start) / pace, 3)}
     pathlib.Path("vo").mkdir(exist_ok=True)
     write("vo/cut.wav", out)
+    pathlib.Path("vo/cut.json").write_text(json.dumps(lines, indent=2))
     pathlib.Path("cues.json").write_text(json.dumps(cues, indent=2))
-    print("vo/cut.wav and cues.json written")
+    print("vo/cut.wav, vo/cut.json and cues.json written")
 
 
 if __name__ == "__main__":

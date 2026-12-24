@@ -40,7 +40,8 @@ function faceUv(cube, mirrorBone) {
 
 function cubeGeometry(cube, bone, pivot, textureWidth, textureHeight) {
   const inflate = cube.inflate || 0, [ox, oy, oz] = cube.origin, [w, h, d] = cube.size;
-  const thickness = size => Math.max(size + 2 * inflate, 0.002);
+  // A cube shrunk past zero turns inside out and is still drawn by the game, so its size keeps its sign.
+  const thickness = size => Math.abs(size + 2 * inflate) < 0.002 ? 0.002 : size + 2 * inflate;
   const geometry = new THREE.BoxGeometry(thickness(w), thickness(h), thickness(d));
   const uv = geometry.attributes.uv, faces = faceUv(cube, bone.mirror), index = [];
   FACES.forEach((name, i) => {

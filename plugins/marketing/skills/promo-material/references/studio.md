@@ -19,6 +19,7 @@ Run these from `studio/`:
 python3 voice.py <film> speak 4                 # four takes in films/<film>/vo/
 python3 voice.py <film> cut vo/take2.wav        # split a take into lines and place them
 python3 mix.py <film>                           # write mix.wav and check it
+python3 heard.py <film> <video>                 # check every line is in a video
 node build.mjs --only <output> --sheet 0,0.5,1  # still frames in sheet.png, with the safe area in red
 node build.mjs --only <output> --draft          # a fast, rough render in its own -draft file
 node build.mjs [--only <output>,<output>]       # final render, then PASS or FAIL
@@ -31,7 +32,11 @@ A build renders only the shots that look different from the last time that outpu
 
 One film renders at a time on the computer, because two at once slow each other down. A build in any studio folder waits its turn and says what it is waiting for. Still frames and `--mux` never wait.
 
-`cut` accepts a take from any voice generator. If a line is split in the wrong place, give it `"source": [start, end]` in `script.json`. Without a voice, the lines still give captions their times.
+`cut` accepts a take from any voice generator. If a line is split in the wrong place, give it `"source": [start, end]` in `script.json`. If a line runs a little too long, `"pace": 1.1` speeds it up without changing its pitch. Every line is brought to about the same loudness.
+
+`mix.py` stops if the lines in `script.json` changed after the last `cut`, so read what `cut` prints before mixing. For a film with captions and no voiceover, set `"voice": false` in `script.json`. The lines still give captions their times.
+
+The final build runs `heard.py` on every video with sound. It compares each line with its recording and fails if one is missing. Run it yourself on any copy made outside the build, such as a smaller one for a phone.
 
 ## Outputs
 
