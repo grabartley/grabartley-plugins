@@ -64,7 +64,7 @@ Design for a dedicated server with many players. Single player is a server with 
 - Vanilla materials use vanilla's own texture files.
 - Blocks and items look vanilla in GUI, hand, item frame and on the ground. Copy vanilla's `display` values (`block/block.json`, `block/thin_block.json`, `item/generated.json`, `item/handheld.json`) and only turn the facing. Builtin renderers scale and centre into 0..1, with no pose per mode and no custom arm. Prove it with first- and third-person screenshots beside a held vanilla block.
 - Recipes and behaviour follow Minecraft lore.
-- Sounds: vanilla first, then real recordings, then ElevenLabs. Animal, creature and natural sounds are always real recordings. Credit recordings in the README.
+- Sounds: vanilla first, then real recordings, then ElevenLabs. Animal, creature and natural sounds are never generated. Credit recordings in the README.
 - Every string a player sees has a translation key. A lang change lands in every `lang/` file at once. Keep placeholders (`%s`, `%%`, `\n`, `§` codes), leave command syntax untranslated and reuse each file's terms.
 - `README.md` is the storefront, not a changelog. Fold changes into the short player-facing pitch, with no section per feature and no implementation detail.
 - Never mention AI tools or their use, or the franchises, games and mods behind a design, in any docs or writing.
