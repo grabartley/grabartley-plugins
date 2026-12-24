@@ -1,0 +1,21 @@
+plugins { id 'application' }
+
+repositories {
+  maven {
+    url = 'https://repo.runelite.net'
+    content { includeGroupByRegex 'net\\.runelite.*' }
+  }
+  mavenCentral()
+}
+
+dependencies {
+  implementation('net.runelite:cache:1.13.10') { exclude group: 'org.slf4j', module: 'slf4j-simple' }
+  runtimeOnly 'org.slf4j:slf4j-nop:1.7.36'
+}
+
+application {
+  mainClass = 'Export'
+  applicationDefaultJvmArgs = ['-Xmx3g']
+}
+
+run { workingDir = file('..') }

@@ -1,6 +1,6 @@
 ---
 name: promo-material
-description: Make promotional videos, GIFs and images for any software or product, such as a mod, plugin, game, app or library, including native TikTok posts, YouTube videos at 1440p or 1080p, Shorts, thumbnails and demos of features. Videos are 3D animation unless the user asks for something else, such as in-game footage. Use when asked for a promo, trailer, launch film, teaser, demo, showcase, TikTok, Short, GIF, banner, thumbnail or any other marketing visual.
+description: Make promotional videos, GIFs and images for any software or product, such as a mod, plugin, game, app or library, including native TikTok posts, YouTube videos at 1440p or 1080p, Shorts, thumbnails and demos of features. Includes Old School RuneScape scenes made from the game's real maps and characters. Videos are 3D animation unless the user asks for something else, such as in-game footage. Use when asked for a promo, trailer, launch film, teaser, demo, showcase, TikTok, Short, GIF, banner, thumbnail or any other marketing visual.
 ---
 
 # Promo Material
@@ -54,6 +54,10 @@ Work in `<repo>/.claude/tmp/promo/<name>/`, once `git check-ignore` confirms the
 Check now that a voice is available, because the script's timing depends on it. Use a connected voice generator, such as ElevenLabs. Otherwise use `voice.py`, which needs the user's `GEMINI_API_KEY` in the environment. Never search other apps' settings for a key. With neither, tell the user, and carry the words in captions.
 
 Read [references/studio.md](references/studio.md) before writing a film. For TikTok, Shorts or YouTube, also read [references/platforms.md](references/platforms.md). Only when the user asked for footage, also read [references/gameplay.md](references/gameplay.md).
+
+### Old School RuneScape only
+
+Skip this unless the piece is Old School RuneScape animation, such as for a RuneLite plugin or a video about the game. Then read [references/osrs.md](references/osrs.md) before planning shots. The studio already exports the game's real maps, characters, emotes and chat-heads, finds clear camera spots, and has light, sky, grass and water that suit them, so no research into the game's files or look is needed.
 
 ## 4. Build
 

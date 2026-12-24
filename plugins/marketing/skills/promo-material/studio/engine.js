@@ -67,11 +67,14 @@ void main() { gl_FragColor = texture2D(source, v) * weight; }`;
 const FINISH = `
 varying vec2 v;
 uniform sampler2D source;
-uniform float seed, vignette, fade, grain, rolloff;
+uniform sampler2D glow;
+uniform float seed, vignette, fade, grain, rolloff, bloom, saturation, contrast, exposure;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
   vec4 s = texture2D(source, v);
-  vec3 c = s.rgb / max(s.a, .0001);
+  vec3 c = s.rgb / max(s.a, .0001) * exposure + texture2D(glow, v).rgb * bloom;
+  c = max(mix(vec3(dot(c, vec3(.2126, .7152, .0722))), c, saturation), 0.);
+  if (contrast != 1.) c = pow(c / .18, vec3(contrast)) * .18;
   c = mix(c, .82 + .18 * (1. - exp(-(c - .82) / .18)), step(.82, c) * rolloff);
   c *= 1. - vignette * smoothstep(.25, .95, length((v - .5) * vec2(1.3, 1.)));
   c = mix(12.92 * c, 1.055 * pow(max(c, 0.), vec3(1. / 2.4)) - .055, step(.0031308, c));
@@ -79,11 +82,27 @@ void main() {
   gl_FragColor = vec4(c * fade, s.a);
 }`;
 
+const BRIGHT = `
+varying vec2 v;
+uniform sampler2D source;
+uniform float from;
+void main() { vec4 s = texture2D(source, v); vec3 c = s.rgb / max(s.a, .0001); float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(min(c, vec3(6.)) * smoothstep(from, from + .5, l), 1.); }`;
+
+const BLUR = `
+varying vec2 v;
+uniform sampler2D source;
+uniform vec2 step;
+void main() {
+  vec3 c = vec3(0.); float w = 0.;
+  for (int i = -12; i <= 12; i++) { float k = exp(-float(i * i) / 50.); c += texture2D(source, v + step * float(i)).rgb * k; w += k; }
+  gl_FragColor = vec4(c / w, 1.);
+}`;
+
 const DEFAULTS = {
   fov: 30, lens: 0, focusDistance: null, roll: 0, shadow: 6, softness: 0.12,
   key: 2.2, sky: 1.5, ambient: 0.9,
   keyColor: '#fff4e4', skyColor: '#eaf1ff', groundColor: '#cfc6bb',
-  vignette: 0.1, fade: 1, rolloff: 1,
+  vignette: 0.1, fade: 1, rolloff: 1, bloom: 0, bloomFrom: 0.85, saturation: 1, contrast: 1, exposure: 1,
 };
 
 export class Engine {
@@ -110,7 +129,7 @@ export class Engine {
     this.hud = new THREE.Scene();
     this.hudSize = this.aspect >= 1 ? { w: 1080 * this.aspect, h: 1080 } : { w: 1080, h: 1080 / this.aspect };
     const { w, h } = this.hudSize;
-    this.camera = new THREE.PerspectiveCamera(30, this.aspect, 0.05, 400);
+    this.camera = new THREE.PerspectiveCamera(30, this.aspect, 0.05, 900);
     this.hudCamera = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, -500, 500);
 
     this.keyLight = this.shadowLight(2048);
@@ -126,23 +145,29 @@ export class Engine {
     });
     this.sumPass = this.material(ACCUMULATE, { source: this.sampleTarget.texture, weight: 1 },
       { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, transparent: true });
-    this.finishPass = this.material(FINISH, { source: this.sumTarget.texture, seed: 0, vignette: 0, fade: 1, rolloff: 1, grain });
+    const small = () => new THREE.WebGLRenderTarget(width >> 2, height >> 2, { type: THREE.HalfFloatType, depthBuffer: false });
+    this.glowA = small();
+    this.glowB = small();
+    this.brightPass = this.material(BRIGHT, { source: this.sumTarget.texture, from: 0.85 });
+    this.blurPass = this.material(BLUR, { source: null, step: new THREE.Vector2() });
+    this.finishPass = this.material(FINISH, { source: this.sumTarget.texture, glow: this.glowA.texture, seed: 0, vignette: 0, fade: 1, rolloff: 1, bloom: 0, saturation: 1, contrast: 1, exposure: 1, grain });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.backgroundPass);
     this.quad.frustumCulled = false;
     this.quadScene = new THREE.Scene();
     this.quadScene.add(this.quad);
     this.quadCamera = new THREE.Camera();
 
-    this.state = { eye: new THREE.Vector3(), look: new THREE.Vector3(), focus: new THREE.Vector3(), sun: new THREE.Vector3() };
+    this.state = {};
     this.reset();
   }
 
   reset() {
     Object.assign(this.state, DEFAULTS);
-    this.state.eye.set(0, 2, 8);
-    this.state.look.set(0, 1, 0);
-    this.state.focus.set(0, 0, 0);
-    this.state.sun.set(-0.5, 1, 0.6);
+    // New vectors, because a film may have put one of its own here.
+    this.state.eye = new THREE.Vector3(0, 2, 8);
+    this.state.look = new THREE.Vector3(0, 1, 0);
+    this.state.focus = new THREE.Vector3(0, 0, 0);
+    this.state.sun = new THREE.Vector3(-0.5, 1, 0.6);
     this.background('#ffffff', '#e6e6e6');
   }
 
@@ -228,10 +253,10 @@ export class Engine {
     for (const [light, direction] of [[keyLight, sun], [skyLight, dome]]) {
       light.target.position.copy(state.focus);
       light.target.updateMatrixWorld();
-      light.position.copy(state.focus).addScaledVector(direction, 30);
-      const view = light.shadow.camera, size = state.shadow;
+      const view = light.shadow.camera, size = state.shadow, away = Math.max(30, size * 2.5);
+      light.position.copy(state.focus).addScaledVector(direction, away);
       if (view.right !== size) {
-        Object.assign(view, { left: -size, bottom: -size, right: size, top: size, near: 1, far: 70 });
+        Object.assign(view, { left: -size, bottom: -size, right: size, top: size, near: 1, far: away * 2 + 10 });
         view.updateProjectionMatrix();
       }
     }
@@ -246,6 +271,19 @@ export class Engine {
 
   sampleTime(t, i, samples) {
     return t + i / samples * this.shutter / this.fps;
+  }
+
+  glow(from) {
+    const { glowA, glowB, blurPass } = this;
+    this.brightPass.uniforms.from.value = from;
+    this.draw(this.brightPass, glowA);
+    for (const spread of [1, 2.6]) {
+      for (const [source, target, x, y] of [[glowA, glowB, spread, 0], [glowB, glowA, 0, spread]]) {
+        blurPass.uniforms.source.value = source.texture;
+        blurPass.uniforms.step.value.set(x / source.width, y / source.height);
+        this.draw(blurPass, target);
+      }
+    }
   }
 
   // Each sample moves time, lens, light and pixel offset together, so averaging them gives
@@ -272,6 +310,8 @@ export class Engine {
     u.vignette.value = this.transparent ? 0 : state.vignette;
     u.fade.value = state.fade;
     u.rolloff.value = state.rolloff;
+    for (const name of ['bloom', 'saturation', 'contrast', 'exposure']) u[name].value = state[name];
+    if (state.bloom) this.glow(state.bloomFrom);
     this.clear(null);
     this.draw(this.finishPass, null);
   }
