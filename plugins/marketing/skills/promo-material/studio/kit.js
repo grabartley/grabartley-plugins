@@ -46,7 +46,7 @@ const isEmoji = character => /\p{Emoji_Presentation}|\uFE0F/u.test(character);
 const flat = options => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, ...options });
 
 function glyph(character, weight, stroke = 0) {
-  const key = `${character}${weight}/${stroke}`;
+  const key = `${family}/${character}${weight}/${stroke}`;
   if (glyphs.has(key)) return glyphs.get(key);
   const font = `${weight} ${GLYPH_SIZE}px "${family}"`;
   measure.font = font;

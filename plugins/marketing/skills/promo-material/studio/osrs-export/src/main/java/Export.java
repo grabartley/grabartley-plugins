@@ -50,6 +50,9 @@ public class Export {
           fifth = words.length > 4 ? words[4] : null;
       switch (words[0]) {
         case "map" -> MapExport.map(words[1], number(words[2]), number(fourth), number(fifth));
+        case "aerial" ->
+            AerialExport.aerial(
+                words[1], number(words[2]), number(fourth), number(fifth), number(words[5]));
         case "npc" -> npc(words[1], number(words[2]), fourth, fifth);
         case "player" -> player(words[1], words[2], fourth, fifth);
         case "textures" -> {
