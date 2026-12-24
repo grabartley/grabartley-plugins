@@ -64,5 +64,6 @@ FORMAT_CMD=$(jq -r --arg r "$REPO" '.repos[$r].commands.format // .defaults.comm
 | `repos.<slug>.issueFlow.milestonesAutomated` | create-issue | Release pipeline owns milestones, never set by hand |
 | `repos.<slug>.issueFlow.ciGreenBeforeQa` | build | Require CI green, not just running, before `QA testing` |
 | `repos.<slug>.issueFlow.prTemplate` | pr | Follow `.github/PULL_REQUEST_TEMPLATE.md` headings |
-| `repos.<slug>.minecraft.*` | minecraft-modding plugin | Images branch, dev world name, gametest templates |
-| `repos.<slug>.runelite.*` | runelite-dev plugin | Runner jar glob, client log path, Plugin Hub coordinates |
+| `repos.<slug>` | every plugin with a `standards.md` | Listing a repo turns on the injected coding standards there |
+| `repos.<slug>.minecraft.*` | minecraft-modding plugin | Having this section turns on the Minecraft standards. Images branch, dev world name, gametest templates |
+| `repos.<slug>.runelite.*` | runelite-dev plugin | Having this section turns on the RuneLite standards. Runner jar glob, client log path, Plugin Hub coordinates |

@@ -47,6 +47,18 @@ cp config.example.json ~/.grabartley-plugins/config.json
 
 Then fill in your GitHub owner and one `repos` entry per repo you work in: project board ids, build commands, worktree settings, and domain settings. The `/dev-workflow:setup-config` command walks through this, and the `config` skill in dev-workflow documents every key and the fallback rules. Skills degrade gracefully when a value is missing: board moves are skipped and reported rather than failing the workflow.
 
+## Coding standards
+
+Three plugins carry a `standards.md`, and a hook adds it to the context of every session and subagent, including after a compact:
+
+| File | Used in |
+|---|---|
+| [`dev-workflow/standards.md`](plugins/dev-workflow/standards.md) | every repo listed in the config file |
+| [`minecraft-modding/standards.md`](plugins/minecraft-modding/standards.md) | repos with a `minecraft` section |
+| [`runelite-dev/standards.md`](plugins/runelite-dev/standards.md) | repos with a `runelite` section |
+
+These files are the only copy of the rules. A repo keeps only the rules unique to it. All three hooks link to `shared/inject-standards.sh`, and `shared/test-inject-standards.sh` checks them and the size limit.
+
 ## Plugins
 
 ### dev-workflow
@@ -65,7 +77,7 @@ General development workflow, usable in any repo.
 | `prd` | Turn a concept, a set of requirements, or an issue backlog into a product requirements document for any software product, refined with the user and shipped into the repo |
 | `prd-gap-audit` | Check every requirement in the PRD against the code, and turn each gap into a ticket |
 | `strip-comments` | Remove every comment from a codebase with a literal-aware lexer and a mechanical proof that only comments were removed |
-| `update-skill` | Update marketplace skills on a worktree, PR, squash merge, refresh local plugins |
+| `update-skill` | Update marketplace skills or the coding standards on a worktree, PR, squash merge, refresh local plugins |
 
 Skills are invoked directly (for example `/build` or `/update-skill` in a session with the plugin enabled). The one command is `/dev-workflow:setup-config`, which has no skill counterpart: it bootstraps the config file.
 
