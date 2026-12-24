@@ -34,7 +34,7 @@ Read per the dev-workflow `config` skill:
 | Test Type | Location | Run Command |
 |-----------|----------|-------------|
 | Unit Tests (JUnit 5) | `src/test/java/` | `./gradlew test --tests <fully.qualified.ClassTest>` |
-| Game Tests | `src/main/java/.../gametest/` | CI only |
+| Game Tests | `src/gametest/`, or `src/main/java/.../gametest/` in older mods | CI only |
 | Manual Tests | In-game client | `./gradlew runClient` |
 
 ## Java Toolchain

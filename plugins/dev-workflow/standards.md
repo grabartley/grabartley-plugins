@@ -24,7 +24,7 @@ Comment only what is non-standard, non-obvious or a subtle gotcha the code can't
 ## Tests
 
 - New behaviour ships with unit tests in the same PR. Docs-only and config-only changes are exempt.
-- **One unit test file per class, named after it, in the matching package:** `Foo` is tested in `FooTest`. If that gets too big, add a second whose name still starts with the class, like `FooSavingTest`. Never name one after anything that is not the class under test.
+- **One unit test file per class or module, named after it, in the matching folder:** `Foo` is tested in `FooTest`, or the language's own form (`foo.test.ts`, `test_foo.py`). If that gets too big, add a second whose name still starts with the class, like `FooSavingTest`. Never name one after anything that is not the class under test. The one exception is a check with no class behind it, such as asset files, data or build config: name it after what it checks.
 - Deterministic: no race conditions, wall-clock limits, sleeps, or dependence on timing, machine speed or run order. Set file timestamps explicitly.
 - **Never bend a failing test until it passes:** no moved positions, tuned numbers, longer waits, wider limits, skipped cases or added guards. Decide from evidence whether the code or the test is wrong. Wrong code: fix the code. Wrong test: state what it must prove, why its shape can't, what else already covers it and whether to split or simplify it, then rewrite it as the simplest test of only that.
 - **Never check something against the assumption or formula under test.** That is circular. Use an independent source of truth, and say so when a check was circular.
@@ -39,8 +39,8 @@ Comment only what is non-standard, non-obvious or a subtle gotcha the code can't
 ## Docs and writing
 
 - A change updates every doc it makes wrong, in the same PR.
-- Reasons for a decision go in `docs/adr/`, or `docs/` where there is none, never in a comment or commit message.
+- The reasoning behind a design decision goes in `docs/adr/`, or `docs/` where there is none, never in a comment or commit message.
 - Docs, issues, PRs, commits and comments use plain human English: short sentences saying what the thing does. No AI-sounding copy, slogan openers, taglines, cute contrasts, or jargon where an everyday word works.
 - Names, log messages, notices and docs describe the final state, never how it got there: no "previously", "legacy", "new", "now supports", "as before" or "backward-compatible", and no migration or rollout story.
-- In markdown, link issues and PRs, never a bare `#123`. In code, never mention them.
+- In markdown, link issues and PRs, never a bare `#123`, except in a PR body's `Closes #123`. In code, never mention them.
 - Never put a Claude session link anywhere.

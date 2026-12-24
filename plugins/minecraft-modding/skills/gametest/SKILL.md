@@ -1,6 +1,6 @@
 ---
 name: gametest
-description: Author or modify Fabric GameTest classes for a Fabric mod. Use this skill BEFORE writing or editing any file under src/main/java/.../gametest/, before changing fabric-gametest entrypoints in fabric.mod.json, or before authoring .snbt structure templates. Also use when deciding which gametests a feature needs, when diagnosing flaky gametests or a test that depends on mob AI, a gametest CI job that hangs or runs slow, setting up gametest CI, ClassCastException on createMockPlayer, sleep-test timing failures, or "test still in EMPTY_STRUCTURE but placing blocks at (2,1,0)" smells. This skill encodes hard-won patterns from a full audit of a real suite; rules here override defaults.
+description: Author or modify Fabric GameTest classes for a Fabric mod. Use this skill BEFORE writing or editing any gametest (src/gametest/, or src/main/java/.../gametest/ in older mods), before changing fabric-gametest entrypoints in fabric.mod.json, or before authoring .snbt structure templates. Also use when deciding which gametests a feature needs, when diagnosing flaky gametests or a test that depends on mob AI, a gametest CI job that hangs or runs slow, setting up gametest CI, ClassCastException on createMockPlayer, sleep-test timing failures, or "test still in EMPTY_STRUCTURE but placing blocks at (2,1,0)" smells. This skill encodes hard-won patterns from a full audit of a real suite; rules here override defaults.
 ---
 
 # Writing Fabric GameTests
@@ -12,11 +12,12 @@ Examples below use a generic tameable `PetEntity` registered as `ModEntities.PET
 ## Config
 
 Read per the dev-workflow `config` skill:
+- Where the repo keeps its gametests: `src/gametest`, a separate mod left out of the shipped jar, with its own `fabric.mod.json`, or `src/main` in older mods. Paths below show `src/main`; use the repo's own.
 - `repos.<slug>.minecraft.gametestTemplates`: list of `.snbt` structure template ids the repo ships (e.g. `<modid>:arena`). Resolve `<modid>` from `src/main/resources/fabric.mod.json`.
 
 ## Mental Model
 
-A gametest runs inside a structure spawned at a fixed offset from world origin. The TestContext gives you relative-coordinate APIs that resolve into absolute world coordinates inside your structure's footprint. Tests in the same batch run sequentially in the same `ServerWorld`; different batches run in parallel in separate world regions but **share the same world clock and the same JVM-global static state**. There is no test isolation by default. You have to ask for it.
+A gametest runs inside a structure spawned at a fixed offset from world origin. The TestContext gives you relative-coordinate APIs that resolve into absolute world coordinates inside your structure's footprint. Tests in the same batch run at the same time, side by side in one `ServerWorld`. Batches run one after another in that same world, so they too **share the world clock and the JVM-global static state**. There is no test isolation by default. You have to ask for it.
 
 Each test ends in one of two ways:
 1. You call `context.complete()` imperatively (good for short flag-transition checks).
@@ -92,11 +93,11 @@ Each `@GameTest` in a batch runs in its own structure region, but they all share
 
 Symptom: a test that asserts "suppression / sleep state holds for the rest of night" passes locally in isolation, fails ~25% of the time in the full suite, and diagnostic logging shows `world.getTimeOfDay() % 24000 < 13000` mid-window even though the test pinned night.
 
-Fix: any test that pins time to a value DIFFERENT from its sibling tests goes in its own `batchId`. One time-pinning test per batch is the cheapest reliable answer. Split along lines like `sleep-stay-asleep`, `sleep-wake-at-sunrise`, `sleep-suppress`, plus a separate batch for the time-agnostic tests.
+Fix: give every test its own `batchId`, such as `sleep-stay-asleep`, `sleep-wake-at-sunrise` and `sleep-suppress`, and have each set the state it needs.
 
 ### (Fallback) Re-pin time immediately before each assertion
 
-If you can't or don't want a batch-wide setup, re-set time right before every read via small `pinNight` / `pinDay` helpers. It's noisier than the batch approach and only works when you control every assertion site. NOTE: this fallback does NOT fix the parallel-batch race above; goal selectors evaluating between your re-pin calls still see the conflicting value.
+If you can't or don't want a setup method, re-set time right before every read via small `pinNight` / `pinDay` helpers. It's noisier than the batch approach and only works when you control every assertion site. NOTE: this fallback does NOT fix the parallel-batch race above; goal selectors evaluating between your re-pin calls still see the conflicting value.
 
 ## Rule 4: `createMockPlayer` is NOT a `ServerPlayerEntity`
 
@@ -234,13 +235,12 @@ For tests that read mod content from the canonical vanilla registries (sound reg
 
 ### What still has to live in gametest
 
-The JUnit unit-test classpath does NOT have Loom's production-runtime access widening, and Yarn-mapped vanilla code emits invokevirtuals that the verifier rejects mid-bootstrap. Even with a bootstrap extension catching the `VerifyError`, everything below the first failing class init is left in a `Could not initialize class` state. In practice this means tests still need gametest when they touch:
+With `fabric-loader-junit` on the test classpath, unit tests run inside Fabric's class loader, so `Items`, `Blocks`, `EntityType` and entity classes load after `Bootstrap.initialize()`. Test logic that uses them in a unit test. In a repo without it, `Items` and `EntityType` fail to initialise in a plain JVM: add the dependency rather than moving the test into a gametest.
 
-- `Items.*` (anywhere — `Items.<clinit>` fails verification through `LightBlock` → `EntityType` → `MobEntity.isInAttackRange`)
-- `EntityType.<clinit>` (same chain), which transitively means anything that touches the mod's entity-type field reads
-- `BlockTags.*` membership (`state.isIn(BlockTags.AXE_MINEABLE)` needs server-side tag bindings)
-- Entity construction (`ModEntities.PET.create(world)` triggers `MobEntity` class init, which hits the same verifier path)
-- NBT round-trips via a real entity (same construction barrier)
+A gametest is still needed for anything that uses a running world:
+
+- Tag membership (`state.isIn(BlockTags.AXE_MINEABLE)` needs the server's data loaded)
+- Constructing an entity, since it takes a `World`, and so NBT round-trips through a real entity
 - Goals run by hand on a mob whose AI is off (Rule 6), navigation paths, multi-tick state, anything that needs a real `ServerWorld`
 
 ## Rule 11: Assert what the AI would act on
@@ -285,7 +285,7 @@ The full `@GameTest` annotation fields, decompiled from Yarn 1.21.1:
 |---|---|---|
 | `templateName` | (required) | Structure id, e.g. `"<modid>:arena"` or `FabricGameTest.EMPTY_STRUCTURE` |
 | `tickLimit` | 100 | Max ticks before timeout |
-| `batchId` | `"defaultBatch"` | Batch name. Tests with same batchId run sequentially. Use the same name in `@BeforeBatch(batchId = ...)`. |
+| `batchId` | `"defaultBatch"` | Batch name. Tests with the same batchId run at the same time, so give each test its own. Use the same name in `@BeforeBatch(batchId = ...)`. |
 | `skyAccess` | false | If true, opens the top of the structure (sunlight, sky-spawning rules) |
 | `rotation` | 0 | Rotate structure 0/90/180/270° |
 | `required` | true | If false, failure does not fail the suite. Use this VERY sparingly |

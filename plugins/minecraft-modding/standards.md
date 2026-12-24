@@ -1,6 +1,6 @@
 # Minecraft mod standards
 
-For every mod and the shared library.
+Only for files in a mod or the shared library.
 
 ## Across mods
 
@@ -42,8 +42,8 @@ Design for a dedicated server with many players. Single player is a server with 
 
 ## Tests
 
-- Every new or changed class ships with a parameterised unit test. Vanilla items, blocks and entity classes load in unit tests, but there is no world. Wiring (entrypoints, registration, networking, mixins, renderers) needs none. Any other class with nothing pure in it may rely on gametests alone if the PR says so.
-- The one exception to naming a test after its class: a check with no class behind it (asset files, build config) ends in `AssetsTest` or `RuleTest`, in the package of the feature it guards.
+- Every new or changed class ships with a parameterised unit test. With `fabric-loader-junit`, vanilla items, blocks and entity classes load in unit tests, but there is no world. Wiring (entrypoints, registration, networking, mixins, renderers) needs none. Any other class with nothing pure in it may rely on gametests alone if the PR says so.
+- A check with no class behind it ends in `AssetsTest` or `RuleTest`, in the package of the feature it guards.
 - Gametests cover only what needs a running world: block interactions, networking, persistence across reload, several players. Follow the path a player takes. Edge cases belong in unit tests. A new mod keeps gametests in `src/gametest`, outside the shipped jar.
 - Gametests share nothing: each has its own batch and sets the state it needs. Never schedule two dependent tasks on the same tick, as their order is not fixed. Damage targets must not take damage from the world, so a husk, not a zombie.
 - Never use `maxAttempts` or `requiredSuccesses`. Fix the flake or track it in an issue.
@@ -64,7 +64,7 @@ Design for a dedicated server with many players. Single player is a server with 
 - Vanilla materials use vanilla's own texture files.
 - Blocks and items look vanilla in GUI, hand, item frame and on the ground. Copy vanilla's `display` values (`block/block.json`, `block/thin_block.json`, `item/generated.json`, `item/handheld.json`) and only turn the facing. Builtin renderers scale and centre into 0..1, with no pose per mode and no custom arm. Prove it with first- and third-person screenshots beside a held vanilla block.
 - Recipes and behaviour follow Minecraft lore.
-- Sounds: vanilla first, then real recordings, then ElevenLabs. Animal, creature and natural sounds are always real. Credit them in the README.
+- Sounds: vanilla first, then real recordings, then ElevenLabs. Animal, creature and natural sounds are always real recordings. Credit recordings in the README.
 - Every string a player sees has a translation key. A lang change lands in every `lang/` file at once. Keep placeholders (`%s`, `%%`, `\n`, `§` codes), leave command syntax untranslated and reuse each file's terms.
 - `README.md` is the storefront, not a changelog. Fold changes into the short player-facing pitch, with no section per feature and no implementation detail.
-- Never mention AI, or the franchises, games and mods behind a design, in any docs or writing.
+- Never mention AI tools or their use, or the franchises, games and mods behind a design, in any docs or writing.

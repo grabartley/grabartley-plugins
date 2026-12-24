@@ -9,7 +9,7 @@ cwd=$(jq -r .cwd <<<"$input")
 
 [[ -f "$config" ]] || exit 0
 remote=$(git -C "$cwd" remote get-url origin 2>/dev/null) || exit 0
-slug=$(sed -E 's#^.*github\.com[:/]##; s#\.git$##' <<<"$remote")
+slug=$(sed -E 's#/$##; s#\.git$##; s#^.*[:/]([^/]+/[^/]+)$#\1#' <<<"$remote")
 jq -e --arg slug "$slug" --arg section "$section" \
   '.repos[$slug] | . != null and ($section == "" or has($section))' "$config" >/dev/null || exit 0
 

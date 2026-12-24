@@ -57,6 +57,8 @@ Three plugins carry a `standards.md`, and a hook adds it to the context of every
 | [`minecraft-modding/standards.md`](plugins/minecraft-modding/standards.md) | repos with a `minecraft` section |
 | [`runelite-dev/standards.md`](plugins/runelite-dev/standards.md) | repos with a `runelite` section |
 
+The folder a session starts in decides which files it gets. A session that starts outside a repo, or in a repo the config file does not list, gets none.
+
 These files are the only copy of the rules. A repo keeps only the rules unique to it. All three hooks link to `shared/inject-standards.sh`, and `shared/test-inject-standards.sh` checks them and the size limit.
 
 ## Plugins
