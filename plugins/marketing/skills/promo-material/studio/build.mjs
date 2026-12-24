@@ -257,6 +257,11 @@ function check(spec) {
     const expected = Math.round((spec.to - spec.from) * spec.fps);
     if (Number(picture.nb_read_packets) !== expected) problems.push(`${picture.nb_read_packets} frames instead of ${expected}`);
     if (sound !== spec.audio) problems.push(spec.audio ? 'no sound' : 'unexpected sound');
+    if (sound && spec.audio) {
+      const { status, stdout, stderr } = spawnSync('python3', ['heard.py', spec.film, spec.file, String(spec.from), String(spec.to)], { encoding: 'utf8' });
+      process.stdout.write(stdout);
+      if (status !== 0) problems.push(`voice: ${stderr.trim()}`);
+    }
     const black = spawnSync('ffmpeg', ['-hide_banner', '-i', spec.file, '-vf', 'blackdetect=d=0.3:pix_th=0.04:pic_th=0.9999', '-an', '-f', 'null', '-'], { encoding: 'utf8' }).stderr.match(/black_start:\S+/g);
     if (black && !spec.transparent) problems.push(`black picture at ${black.join(', ')}`);
   }

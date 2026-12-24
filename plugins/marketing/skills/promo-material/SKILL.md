@@ -51,7 +51,7 @@ Do this for every piece, including each post in a batch. Read [references/direct
 
 Work in `<repo>/.claude/tmp/promo/<name>/`, once `git check-ignore` confirms the path is ignored. With no repo, use `~/Desktop/<name>/`. Copy `studio/` into it and run `npm install`. It needs Node 20 or newer, Chrome, ffmpeg, and Python 3 with numpy.
 
-Check now that a voice is available, because the script's timing depends on it. Use a connected voice generator, such as ElevenLabs. Otherwise use `voice.py`, which needs the user's `GEMINI_API_KEY` in the environment. Never search other apps' settings for a key. With neither, tell the user, and carry the words in captions.
+Check now that a voice is available, because the script's timing depends on it. Use a connected voice generator, such as ElevenLabs. Otherwise use `voice.py`, which needs the user's `GEMINI_API_KEY` in the environment. Never search other apps' settings for a key. With neither, tell the user, set `"voice": false` in `script.json`, and carry the words in captions.
 
 Read [references/studio.md](references/studio.md) before writing a film. For TikTok, Shorts or YouTube, also read [references/platforms.md](references/platforms.md). Only when the user asked for footage, also read [references/gameplay.md](references/gameplay.md).
 
@@ -64,7 +64,7 @@ Skip this unless the piece is Old School RuneScape animation, such as for a Rune
 1. Write the lines in `films/<film>/script.json`, make several voice takes, and cut the best one. Let the voice's real timing set the cuts.
 2. Write `film.js`. Look at sheets of still frames early and often, before any full render.
 3. Write `score.py` from nothing for this piece: its own tempo, key, instruments and structure.
-4. Render a draft, review it as below, then render the outputs. After a fix, build again: only the shots that changed are rendered.
+4. Render a draft, review it as below, then render the outputs. After a fix, build again: only the shots that changed are rendered. After a fix to a model or a shared file, build every output, so covers and thumbnails get it too.
 
 ## 5. Review
 
@@ -77,11 +77,11 @@ Review as the creative director, not the person who built it. Look at the sheets
 - Nothing pops, clips, floats, or sits still for no reason. Check at full size that everything standing touches the ground.
 - It would be hard to mistake this for the last piece you made.
 
-`build.mjs` must print PASS for every output. It checks size, length, sound, file size, black frames and text outside the safe area. `mix.py` checks loudness and that every line can be heard. Fix the film when a check fails, not the check.
+`build.mjs` must print PASS for every output. It checks size, length, sound, file size, black frames, text outside the safe area, and that every spoken line is in the video. `mix.py` checks loudness and that every line stands clear of the music. Fix the film when a check fails, not the check.
 
 ## 6. Hand over
 
-Send the finished files, with a smaller copy if one is over the 30 MB that phones accept. For a post, include `post.md` with its title or caption, description, tags and credits. Say in a few lines what the idea was, what was checked, and that the sound was measured and not heard. Keep the work folder so changes are quick.
+Send the finished files, with a smaller copy if one is over the 30 MB that phones accept. Run `heard.py` on that copy too. For a post, include `post.md` with its title or caption, description, tags and credits. Say in a few lines what the idea was, what was checked, and that the sound was measured and not heard. Keep the work folder so changes are quick.
 
 ## Rules
 
