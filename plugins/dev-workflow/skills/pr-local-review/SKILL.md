@@ -34,7 +34,8 @@ Do NOT use this skill for:
 
 Check the diff against every category below, not just the first thing you find.
 
-- **SOLID**, with single responsibility weighted heaviest: a class or method doing two jobs, a leaky abstraction, a type switch where polymorphism belongs, a fat interface forcing empty implementations, a hardcoded dependency that should be passed in.
+- **The injected coding standards**: any rule the diff breaks. Judge class boundaries by their Classes section in both directions: a class holding two concerns, and a class split off for a single method, check or calculation that belongs in its owner.
+- **SOLID**: a leaky abstraction, a type switch where polymorphism belongs, a fat interface forcing empty implementations, a hardcoded dependency that should be passed in.
 - **DRY**: logic duplicated inside the diff, or duplicating something the repo already has. Grep for an existing helper before accepting a new one.
 - **KISS**: indirection, configuration, or generality the change does not need yet.
 - **OOP practice**: encapsulation, mutable state escaping, inheritance where composition fits, static utility classes hiding stateful behaviour, constructors doing real work.
@@ -42,7 +43,7 @@ Check the diff against every category below, not just the first thing you find.
 - **Antipatterns**: god objects, primitive obsession, magic values, swallowed exceptions, boolean parameters that select behaviour, temporal coupling.
 - **Dead code**: unreachable branches, unused fields, methods and imports, scaffolding left behind by the change.
 - **Docs and comments**: README, in-repo docs, and doc comments the change invalidated, plus comments that only restate the code.
-- **Tests**: new behaviour nothing covers, and test classes not named for the single class under test.
+- **Tests**: new behaviour nothing covers, and test files that break the naming rule in the standards.
 - **Anything else worth improving**, stated plainly rather than forced into a category above.
 
 ## Invocation from build

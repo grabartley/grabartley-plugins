@@ -14,20 +14,20 @@ Sweep a repository for quality problems, fix them all, and finish with one clean
 - **One PR.** Every fix ships in a single PR made through the `build` skill.
 - **Be token efficient.** Scan with scripts, read only what the scans point at, and never dump whole files or logs into context. Save logs to the scratchpad and grep them.
 - **No long-running agents or processes.** Run at most one subagent at a time. Give each one a single narrow, read-only task that finishes in 15 minutes or less. Run long test suites in the background and wait for the notification instead of polling.
-- **The repo's own standards win.** Read `CLAUDE.md`, `AGENTS.md`, any `docs/standards*` or contributing guide, and the user's global instructions first. Where they set a rule, such as a class size limit or a no-comments rule, use theirs over the defaults below.
+- **The repo's own standards win.** Start from the coding standards injected into the session, then read `CLAUDE.md`, `AGENTS.md`, any contributing guide, and the user's global instructions. Where they set a rule, such as a class size limit or a no-comments rule, use theirs over the defaults below.
 
 ## What to Audit
 
 | Area | Finding |
 |---|---|
-| Size | Any class or file over the repo's limit, or 700 lines when none is set. Split along responsibility seams into small named helpers, each with its own test. |
-| SRP | A class that holds more than one concern. Extract a collaborator rather than growing it. |
+| Size | Any class or file over the limit in the standards, or 700 lines when none is set. Split it by concern into classes that make sense on their own. |
+| SRP | A class that holds more than one concern, or a class split so small that it is only one check, calculation or step of a concern another class owns. Split the first, fold the second back into its owner with its tests. |
 | DRY and duplication | Repeated blocks of code, copy-pasted helpers, and test setup repeated across files. |
 | Single source of truth | The same constant, list, rule or text defined in more than one place. Give it one home. |
 | KISS | Machinery heavier than the job needs, such as a long run of near-identical methods that a small helper would replace. |
 | Dead code | Unreferenced classes, methods, constants and locals, and production code that only tests use. Delete it, or move test-only helpers into the test source set. |
 | Fake tests | Tests that can't fail: no assertion, assertions on constants or on the test's own setup, swallowed exceptions, source-scanning tests, reflection on structure rather than behaviour, and tests that compare a result with the same code path that produced it. |
-| Test mapping | Unit tests that don't map one to one onto the class they test, by name and package. |
+| Test mapping | Unit tests that break the naming rule in the standards, by name or package. |
 | Flaky tests | Tests that failed on the main branch without a code change. |
 | Packages | Flat packages with clear feature seams, and code in the wrong source set. |
 | Docs | README, design docs and guides that disagree with the code: settings, commands, defaults, names, counts, paths and broken links. |

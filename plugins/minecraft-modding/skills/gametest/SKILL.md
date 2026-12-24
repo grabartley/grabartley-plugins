@@ -1,6 +1,6 @@
 ---
 name: gametest
-description: Author or modify Fabric GameTest classes for a Fabric mod. Use this skill BEFORE writing or editing any file under src/main/java/.../gametest/, before changing fabric-gametest entrypoints in fabric.mod.json, or before authoring .snbt structure templates. Also use when deciding which gametests a feature needs, when diagnosing flaky gametests or a test that depends on mob AI, a gametest CI job that hangs or runs slow, setting up gametest CI, ClassCastException on createMockPlayer, sleep-test timing failures, or "test still in EMPTY_STRUCTURE but placing blocks at (2,1,0)" smells. This skill encodes hard-won patterns from a full audit of a real suite; rules here override defaults.
+description: Author or modify Fabric GameTest classes for a Fabric mod. Use this skill BEFORE writing or editing any gametest (src/gametest/, or src/main/java/.../gametest/ in older mods), before changing fabric-gametest entrypoints in fabric.mod.json, or before authoring .snbt structure templates. Also use when deciding which gametests a feature needs, when diagnosing flaky gametests or a test that depends on mob AI, a gametest CI job that hangs or runs slow, setting up gametest CI, ClassCastException on createMockPlayer, sleep-test timing failures, or "test still in EMPTY_STRUCTURE but placing blocks at (2,1,0)" smells. This skill encodes hard-won patterns from a full audit of a real suite; rules here override defaults.
 ---
 
 # Writing Fabric GameTests
@@ -12,11 +12,12 @@ Examples below use a generic tameable `PetEntity` registered as `ModEntities.PET
 ## Config
 
 Read per the dev-workflow `config` skill:
+- Where the repo keeps its gametests: `src/gametest`, a separate mod left out of the shipped jar, with its own `fabric.mod.json`, or `src/main` in older mods. Paths below show `src/main`; use the repo's own.
 - `repos.<slug>.minecraft.gametestTemplates`: list of `.snbt` structure template ids the repo ships (e.g. `<modid>:arena`). Resolve `<modid>` from `src/main/resources/fabric.mod.json`.
 
 ## Mental Model
 
-A gametest runs inside a structure spawned at a fixed offset from world origin. The TestContext gives you relative-coordinate APIs that resolve into absolute world coordinates inside your structure's footprint. Tests in the same batch run sequentially in the same `ServerWorld`; different batches run in parallel in separate world regions but **share the same world clock and the same JVM-global static state**. There is no test isolation by default. You have to ask for it.
+A gametest runs inside a structure spawned at a fixed offset from world origin. The TestContext gives you relative-coordinate APIs that resolve into absolute world coordinates inside your structure's footprint. Tests in the same batch run at the same time, side by side in one `ServerWorld`. Batches run one after another in that same world, so they too **share the world clock and the JVM-global static state**. There is no test isolation by default. You have to ask for it.
 
 Each test ends in one of two ways:
 1. You call `context.complete()` imperatively (good for short flag-transition checks).
@@ -73,12 +74,12 @@ Two ways to fix this:
 The `TestServer` disables `DO_MOB_SPAWNING`, `DO_WEATHER_CYCLE`, `DO_FIRE_TICK`, and sets `RANDOM_TICK_SPEED = 0`. It does NOT disable `DO_DAYLIGHT_CYCLE`. Disable it yourself in a `@BeforeBatch`:
 
 ```java
-@BeforeBatch(batchId = "sleep-time")
+@BeforeBatch(batchId = "sleep-wakes-at-sunrise")
 public void freezeDaylightForSleepTests(ServerWorld world) {
   world.getGameRules().get(GameRules.DO_DAYLIGHT_CYCLE).set(false, world.getServer());
 }
 
-@AfterBatch(batchId = "sleep-time")
+@AfterBatch(batchId = "sleep-wakes-at-sunrise")
 public void restoreDaylightCycle(ServerWorld world) {
   world.getGameRules().get(GameRules.DO_DAYLIGHT_CYCLE).set(true, world.getServer());
 }
@@ -92,11 +93,11 @@ Each `@GameTest` in a batch runs in its own structure region, but they all share
 
 Symptom: a test that asserts "suppression / sleep state holds for the rest of night" passes locally in isolation, fails ~25% of the time in the full suite, and diagnostic logging shows `world.getTimeOfDay() % 24000 < 13000` mid-window even though the test pinned night.
 
-Fix: any test that pins time to a value DIFFERENT from its sibling tests goes in its own `batchId`. One time-pinning test per batch is the cheapest reliable answer. Split along lines like `sleep-stay-asleep`, `sleep-wake-at-sunrise`, `sleep-suppress`, plus a separate batch for the time-agnostic tests.
+Fix: give every test its own `batchId`, such as `sleep-stay-asleep`, `sleep-wake-at-sunrise` and `sleep-suppress`, and have each set the state it needs.
 
 ### (Fallback) Re-pin time immediately before each assertion
 
-If you can't or don't want a batch-wide setup, re-set time right before every read via small `pinNight` / `pinDay` helpers. It's noisier than the batch approach and only works when you control every assertion site. NOTE: this fallback does NOT fix the parallel-batch race above; goal selectors evaluating between your re-pin calls still see the conflicting value.
+If you can't or don't want a setup method, re-set time right before every read via small `pinNight` / `pinDay` helpers. It's noisier than the batch approach and only works when you control every assertion site. NOTE: this fallback does NOT fix the race between tests of one batch above; goal selectors evaluating between your re-pin calls still see the conflicting value.
 
 ## Rule 4: `createMockPlayer` is NOT a `ServerPlayerEntity`
 
@@ -121,7 +122,7 @@ If you only need a `PlayerEntity` (for `interactMob`, holding an item, being the
 
 ## Rule 5: Tests sharing static state must reset it per batch
 
-Mods often carry JVM-global static maps mutated by gameplay (session registries, pending-interaction maps, and similar). A test that triggers one leaves state behind for the next test in the batch. Production may clear such state on server stop; tests must reset proactively. In a `@BeforeBatch` for any batch that touches the state:
+Mods often carry JVM-global static maps mutated by gameplay (session registries, pending-interaction maps, and similar). A test that triggers one leaves state behind for later batches, and for tests running beside it. Production may clear such state on server stop; tests must reset proactively. In a `@BeforeBatch` for any batch that touches the state:
 
 ```java
 @BeforeBatch(batchId = "play-mode")
@@ -218,7 +219,7 @@ Smaller tests are easier to keep deterministic.
 
 Unit tests are not optional. They are the base of the pyramid: every piece of logic gets parameterised JUnit tests that cover lots of cases, including edge cases, variants, and error paths.
 
-Gametests are a separate decision at the top of the pyramid. Gametest spins up an integrated server and a real `ServerWorld` per batch, which is expensive, so a suite should have far fewer gametests than unit tests. Most gametests cover happy paths: what a player does with the feature in a normal game, in a running world. They do not need to be exhaustive, but together they should be representative of a player's gameplay experience. Only occasionally add one for an edge case or complex interaction that needs a real world. In general a feature should have very few gametests. Do not spend time adding and refining lots of gametests at the expense of work that adds value to the mod; edge cases and variants belong in unit tests.
+Gametests are a separate decision at the top of the pyramid. Gametest spins up an integrated server and a real `ServerWorld`, which is expensive, so a suite should have far fewer gametests than unit tests. Most gametests cover happy paths: what a player does with the feature in a normal game, in a running world. They do not need to be exhaustive, but together they should be representative of a player's gameplay experience. Only occasionally add one for an edge case or complex interaction that needs a real world. In general a feature should have very few gametests. Do not spend time adding and refining lots of gametests at the expense of work that adds value to the mod; edge cases and variants belong in unit tests.
 
 Unit tests cover everything that can be tested without ticking the world, for example:
 
@@ -234,13 +235,12 @@ For tests that read mod content from the canonical vanilla registries (sound reg
 
 ### What still has to live in gametest
 
-The JUnit unit-test classpath does NOT have Loom's production-runtime access widening, and Yarn-mapped vanilla code emits invokevirtuals that the verifier rejects mid-bootstrap. Even with a bootstrap extension catching the `VerifyError`, everything below the first failing class init is left in a `Could not initialize class` state. In practice this means tests still need gametest when they touch:
+With `fabric-loader-junit` on the test classpath, unit tests run inside Fabric's class loader, so `Items`, `Blocks`, `EntityType` and entity classes load after `Bootstrap.initialize()`. Test logic that uses them in a unit test. In a repo without it, `Items` and `EntityType` fail to initialise in a plain JVM: add the dependency to the `test` source set rather than moving the test into a gametest.
 
-- `Items.*` (anywhere — `Items.<clinit>` fails verification through `LightBlock` → `EntityType` → `MobEntity.isInAttackRange`)
-- `EntityType.<clinit>` (same chain), which transitively means anything that touches the mod's entity-type field reads
-- `BlockTags.*` membership (`state.isIn(BlockTags.AXE_MINEABLE)` needs server-side tag bindings)
-- Entity construction (`ModEntities.PET.create(world)` triggers `MobEntity` class init, which hits the same verifier path)
-- NBT round-trips via a real entity (same construction barrier)
+A gametest is still needed for anything that uses a running world:
+
+- Tag membership (`state.isIn(BlockTags.AXE_MINEABLE)` needs the server's data loaded)
+- Spawning an entity, or behaviour that reads or changes its world. A simple entity can be built with a null world in a unit test, and `World` and entities can be mocked
 - Goals run by hand on a mob whose AI is off (Rule 6), navigation paths, multi-tick state, anything that needs a real `ServerWorld`
 
 ## Rule 11: Assert what the AI would act on
@@ -285,7 +285,7 @@ The full `@GameTest` annotation fields, decompiled from Yarn 1.21.1:
 |---|---|---|
 | `templateName` | (required) | Structure id, e.g. `"<modid>:arena"` or `FabricGameTest.EMPTY_STRUCTURE` |
 | `tickLimit` | 100 | Max ticks before timeout |
-| `batchId` | `"defaultBatch"` | Batch name. Tests with same batchId run sequentially. Use the same name in `@BeforeBatch(batchId = ...)`. |
+| `batchId` | `"defaultBatch"` | Batch name. Tests with the same batchId run at the same time, so give each test its own. Use the same name in `@BeforeBatch(batchId = ...)`. |
 | `skyAccess` | false | If true, opens the top of the structure (sunlight, sky-spawning rules) |
 | `rotation` | 0 | Rotate structure 0/90/180/270° |
 | `required` | true | If false, failure does not fail the suite. Use this VERY sparingly |
@@ -406,7 +406,7 @@ public void collarColorPersistsAcrossWakeUpCycle(TestContext context) {
 ```java
 @GameTest(
     templateName = "<modid>:arena",
-    batchId = "sleep-time",
+    batchId = "sleep-stays-in-position",
     tickLimit = 200)
 public void commandedSleepPetStaysInPositionAcrossMultipleTicks(TestContext context) {
   final BlockPos relBedPos = new BlockPos(0, 1, 0);
@@ -437,14 +437,14 @@ public void commandedSleepPetStaysInPositionAcrossMultipleTicks(TestContext cont
 
 ```java
 public final class SleepBehaviorGameTest implements FabricGameTest {
-  @BeforeBatch(batchId = "sleep-time")
+  @BeforeBatch(batchId = "sleep-wakes-at-sunrise")
   public void freezeDaylight(ServerWorld world) {
     world.getGameRules().get(GameRules.DO_DAYLIGHT_CYCLE).set(false, world.getServer());
   }
 
   @GameTest(
       templateName = "<modid>:arena",
-      batchId = "sleep-time",
+      batchId = "sleep-wakes-at-sunrise",
       tickLimit = 100)
   public void commandedSleepAutoWakesAtSunrise(TestContext context) {
     // setup ...
@@ -485,7 +485,7 @@ public void tamingUnlocksBestFriend(TestContext context) {
 public Collection<TestFunction> spawnsCorrectlyPerVariant() {
   return VariantTestData.getAllVariants().stream()
       .map(data -> new TestFunction(
-          "defaultBatch",
+          "spawns-correctly-" + data.variant().serializedId(),
           "entitycoretest.spawnscorrectly." + data.variant().serializedId(),
           FabricGameTest.EMPTY_STRUCTURE,
           /* tickLimit */ 20,
@@ -542,7 +542,7 @@ Run the same task in CI on every PR so the suite gates merges. Guard every CI jo
 | Entity not at expected position after >20 ticks | Entity wandered (AI on) or fell into the void (EMPTY_STRUCTURE has no floor) | Turn its AI off (Rule 6) and use an arena template |
 | Sleep flag asserted true after `damage()` call but it's false | An auto-sleep goal re-slept the entity the very next tick | Turn its AI off (Rule 6) |
 | A commanded flag asserted true after the action completes | Production intentionally clears it once the action lands | Test the transition (was true, now false) |
-| Test passes sometimes, fails sometimes, no obvious cause | Cross-test contamination on world clock or static maps | Move tests into a named `batchId`; clear static state in `@BeforeBatch` |
+| Test passes sometimes, fails sometimes, no obvious cause | Cross-test contamination on world clock or static maps | Give each test its own `batchId`; clear static state in `@BeforeBatch` |
 | A block you "removed" is still there, but only for fluids | `removeBlock` sets the pos to its own fluid state, so removing water re-places water | `setBlockState(pos, Blocks.AIR)` |
 | A test passes locally and times out on CI waiting for a villager or mob to act | The test waits on NPC AI: random goal timers, or another test's blocks in reach | Turn AI off, assert the condition the AI acts on and drive movement yourself (Rules 6 and 11) |
 | A test that waits for background work times out on CI only | The test server runs ticks as fast as it can, so a tick limit can run out while the work is still going | End the test when the work reports it is done, and fail at once if the result is wrong |

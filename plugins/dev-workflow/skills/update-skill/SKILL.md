@@ -1,6 +1,6 @@
 ---
 name: update-skill
-description: Update one or more skills in the grabartley-plugins marketplace repo on a worktree, open a PR, squash merge it, and refresh the locally installed plugins. Use when asked to update, improve, fix, or add to a plugin skill, or to promote a learning from a project into the shared skills.
+description: Update one or more skills, or the injected coding standards, in the grabartley-plugins marketplace repo on a worktree, open a PR, squash merge it, and refresh the locally installed plugins. Use when asked to update, improve, fix, or add to a plugin skill, or to promote a learning from a project into the shared skills.
 ---
 
 # Update Skill
@@ -36,10 +36,16 @@ Read per the `config` skill:
 	- New skills need a `SKILL.md` in a new directory plus a mention in the repo `README.md` skill
 	  table. Do not add a command that merely wraps a skill: skills are invocable directly, so
 	  commands exist only for flows with no skill counterpart (like `setup-config`).
+	- A plugin's `standards.md` is injected into every session and subagent in the repos it covers.
+	  Keep it as short as it can be with every rule intact. A general rule goes in dev-workflow, a
+	  platform rule in that platform's plugin, never in two of them, and no two may contradict each
+	  other, since they arrive in any order.
 	- Bump the affected plugin's `version` in its `.claude-plugin/plugin.json`.
 5. **Validate.** `jq` every touched `.json` file to prove it parses, and re-read each changed
 	`SKILL.md` top to bottom for internal consistency (references to sections, templates, and
-	config keys that actually exist).
+	config keys that actually exist). When a `standards.md`, a `hooks.json` or `shared/` changed, run
+	`shared/test-inject-standards.sh`. It must pass: a standards file of 10,000 characters or more
+	reaches sessions cut off, so shorten it rather than raising the limit.
 6. **PR.** Run the `pr` skill from the worktree: commit, push, open the PR. Skip the gradle
 	format/test/build steps, this repo has no build; the validation in step 5 is the pre-commit
 	gate. No AI attribution anywhere.

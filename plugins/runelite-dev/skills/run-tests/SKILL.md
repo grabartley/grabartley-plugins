@@ -50,7 +50,7 @@ The plugin's **main sources compile at release 11** (`compileJava` sets `options
 
 ## Writing Tests
 
-All behavioral code changes require unit tests. Test classes mirror the production class name under test with a `Test` suffix and live in the same package structure under `src/test/java`.
+The injected coding standards say which changes need tests and how to name them. Unit tests live under `src/test/java`.
 
 **Unit Test Example (JUnit 4):**
 ```java
