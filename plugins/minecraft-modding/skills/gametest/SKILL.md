@@ -217,21 +217,17 @@ Smaller tests are easier to keep deterministic.
 
 ## Rule 10: Unit tests are the base of the testing pyramid, gametests are the top
 
-Unit tests are not optional. They are the base of the pyramid: every piece of logic gets parameterised JUnit tests that cover lots of cases, including edge cases, variants, and error paths.
+Unit tests are not optional. They are the base of the pyramid: every piece of logic gets parameterised JUnit tests that call its class's public methods, with dependencies mocked, and cover lots of cases, including edge cases, variants, and error paths.
 
-Gametests are a separate decision at the top of the pyramid. Gametest spins up an integrated server and a real `ServerWorld`, which is expensive, so a suite should have far fewer gametests than unit tests. Most gametests cover happy paths: what a player does with the feature in a normal game, in a running world. They do not need to be exhaustive, but together they should be representative of a player's gameplay experience. Only occasionally add one for an edge case or complex interaction that needs a real world. In general a feature should have very few gametests. Do not spend time adding and refining lots of gametests at the expense of work that adds value to the mod; edge cases and variants belong in unit tests.
+Gametests are a separate decision at the top of the pyramid. Gametest spins up an integrated server and a real `ServerWorld`, which is expensive, so a suite should have far fewer gametests than unit tests. Gametests cover happy paths: what a player does with the feature in a normal game, in a running world. They do not need to be exhaustive, but together they should be representative of a player's gameplay experience. In general a feature should have very few gametests. Do not spend time adding and refining lots of gametests at the expense of work that adds value to the mod; edge cases and variants belong in unit tests.
 
-Unit tests cover everything that can be tested without ticking the world, for example:
-
-- Constant comparisons (`COOLDOWN_TICKS == 6 * 20`)
-- `instanceof` checks against base classes the compiler already enforces
-- Pure utility classes (resolvers, calculators, mappers)
+Unit tests cover all behaviour that needs no ticking world, such as resolvers, calculators, mappers and state changes on a class with a mocked world. The standards list what a unit test never checks: files and their contents, constants, and anything the compiler enforces. A gametest never checks those either.
 
 These go under `src/test/java/...`. Prefer `@ParameterizedTest` data providers over copy-pasted per-variant test methods.
 
 ### Bootstrapping registries for unit tests
 
-For tests that read mod content from the canonical vanilla registries (sound registration presence, block properties, `Registries.BLOCK.containsId(...)` checks) or the mod's own JVM-global static maps, a JUnit 5 extension that touches just enough of Minecraft's static init works well: populate `Registries.SOUND_EVENT` and `Registries.BLOCK` and trigger every registration class's static `Registry.register(...)` calls, then apply it once per test class with `@ExtendWith(...)`. Note the unit-test classpath may need an access widener entry for `RegistryEntry$Reference#setRegistryKey` so `Bootstrap.initialize()` runs in a plain JVM.
+For tests of a class that uses the vanilla registries or the mod's own JVM-global static maps, a JUnit 5 extension that touches just enough of Minecraft's static init works well: populate `Registries.SOUND_EVENT` and `Registries.BLOCK` and trigger every registration class's static `Registry.register(...)` calls, then apply it once per test class with `@ExtendWith(...)`. Note the unit-test classpath may need an access widener entry for `RegistryEntry$Reference#setRegistryKey` so `Bootstrap.initialize()` runs in a plain JVM.
 
 ### What still has to live in gametest
 

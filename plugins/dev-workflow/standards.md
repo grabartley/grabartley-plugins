@@ -24,7 +24,9 @@ Comment only what is non-standard, non-obvious or a subtle gotcha the code can't
 ## Tests
 
 - New behaviour ships with unit tests in the same PR. Docs-only and config-only changes are exempt.
-- **One unit test file per class or module, named after it, in the matching folder:** `Foo` is tested in `FooTest`, or the language's own form (`foo.test.ts`, `test_foo.py`). If that gets too big, add a second whose name still starts with the class, like `FooSavingTest`. Never name one after anything that is not the class under test. The one exception is a check with no class behind it, such as asset files, data or build config: name it after what it checks.
+- **A unit test calls the public methods of its class, with its dependencies mocked, and checks what they do.** No other kind is allowed. Never test that a file exists, what a source, asset, data or config file contains, what a constant equals, or anything the compiler already checks.
+- Integration tests are welcome where the repo supports them and they fit.
+- **One unit test file per class or module, named after it, in the matching folder:** `Foo` is tested in `FooTest`, or the language's own form (`foo.test.ts`, `test_foo.py`). If that gets too big, add a second whose name still starts with the class, like `FooSavingTest`. Never name one after anything that is not the class under test.
 - Deterministic: no race conditions, wall-clock limits, sleeps, or dependence on timing, machine speed or run order. Set file timestamps explicitly.
 - **Never bend a failing test until it passes:** no moved positions, tuned numbers, longer waits, wider limits, skipped cases or added guards. Decide from evidence whether the code or the test is wrong. Wrong code: fix the code. Wrong test: state what it must prove, why its shape can't, what else already covers it and whether to split or simplify it, then rewrite it as the simplest test of only that.
 - **Never check something against the assumption or formula under test.** That is circular. Use an independent source of truth, and say so when a check was circular.

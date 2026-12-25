@@ -43,7 +43,7 @@ Check the diff against every category below, not just the first thing you find.
 - **Antipatterns**: god objects, primitive obsession, magic values, swallowed exceptions, boolean parameters that select behaviour, temporal coupling.
 - **Dead code**: unreachable branches, unused fields, methods and imports, scaffolding left behind by the change.
 - **Docs and comments**: README, in-repo docs, and doc comments the change invalidated, plus comments that only restate the code.
-- **Tests**: new behaviour nothing covers, and test files that break the naming rule in the standards.
+- **Tests**: new behaviour nothing covers, and tests the standards don't allow, by name or by what they check.
 - **Anything else worth improving**, stated plainly rather than forced into a category above.
 
 ## Invocation from build

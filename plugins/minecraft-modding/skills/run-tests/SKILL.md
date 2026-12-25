@@ -47,11 +47,13 @@ Ensure the configured Java version is active:
 
 **Unit Test Example:**
 ```java
-@Test
-@DisplayName("Custom entity health should be higher than the vanilla baseline")
-void testEntityHealth() {
-	double entityHealth = 25.0;
-	assertTrue(entityHealth > 20.0);
+@ParameterizedTest
+@CsvSource({"0, 20", "5, 25", "40, 40"})
+void healthGrowsWithLevelUpToTheCap(final int level, final int expected) {
+	final LevelSource levels = mock(LevelSource.class);
+	when(levels.level()).thenReturn(level);
+
+	assertEquals(expected, new PetHealth(levels).max());
 }
 ```
 
