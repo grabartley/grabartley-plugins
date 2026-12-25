@@ -1,6 +1,6 @@
 ---
 name: gametest
-description: Author or modify Fabric GameTest classes for a Fabric mod. Use this skill BEFORE writing or editing any gametest (src/gametest/, or src/main/java/.../gametest/ in older mods), before changing fabric-gametest entrypoints in fabric.mod.json, or before authoring .snbt structure templates. Also use when deciding which gametests a feature needs, when diagnosing flaky gametests or a test that depends on mob AI, a gametest CI job that hangs or runs slow, setting up gametest CI, ClassCastException on createMockPlayer, sleep-test timing failures, or "test still in EMPTY_STRUCTURE but placing blocks at (2,1,0)" smells. This skill encodes hard-won patterns from a full audit of a real suite; rules here override defaults.
+description: Author or modify Fabric GameTest classes for a Fabric mod. Use this skill BEFORE writing or editing any gametest (src/gametest/, or src/main/java/.../gametest/ in older mods), before changing fabric-gametest entrypoints in fabric.mod.json, or before authoring .snbt structure templates. Also use when deciding which gametests a feature needs, when diagnosing flaky gametests or a test that depends on mob AI, a test that waits with `waitAndRun`, `runAtTick` or a polling loop, a gametest CI job that hangs or runs slow, setting up gametest CI, ClassCastException on createMockPlayer, sleep-test timing failures, or "test still in EMPTY_STRUCTURE but placing blocks at (2,1,0)" smells. This skill encodes hard-won patterns from a full audit of a real suite; rules here override defaults.
 ---
 
 # Writing Fabric GameTests
@@ -176,7 +176,7 @@ Other useful end-of-test helpers from `TestContext`:
 - `expectEntityAtEnd(EntityType, BlockPos)` — final entity-near-pos check
 - `expectEntityWithDataEnd(BlockPos, EntityType, Function<E,T>, T)` — final DataTracker check via Function
 
-Use these when you're verifying steady-state. Use `runAtTick` + imperative `assertTrue` when you're verifying a transition mid-test.
+Use these when you're verifying steady-state. Use `runAtTick` + imperative `assertTrue` when you're verifying a transition mid-test, and follow Rule 13.
 
 ## Rule 8: `maxAttempts` does not retry anything under `runGametest`
 
@@ -186,7 +186,7 @@ Use these when you're verifying steady-state. Use `runAtTick` + imperative `asse
 - When a test fails, `StructureTestListener.onFailed` calls `TestRunContext.retry`, which adds a copy of the state to the context's own list. The `TestSet` listener's `onRetry` does nothing, so the copy never joins the `TestSet`.
 - `TestSet.isDone()` compares completed tests against the original count, and `getFailedRequiredTestCount()` counts the failed first attempt. `TestServer.tick` stops the server once the original set is done and reports failure if any required test failed.
 
-So do not use `maxAttempts` or `requiredSuccesses`. When a test races goal selectors, navigation, or tick ordering, make it deterministic instead: turn mob AI off (Rule 6), freeze the world clock (Rule 3), give it its own batch, or assert a window ("within N ticks") with `runAtEveryTick` rather than one exact tick. If a test is still flaky, fix it or track it in an issue rather than masking it.
+So do not use `maxAttempts` or `requiredSuccesses`. When a test races goal selectors, navigation, or tick ordering, make it deterministic instead: turn mob AI off (Rule 6), freeze the world clock (Rule 3), give it its own batch, or wait for the result with one chain of steps (Rule 13). If a test is still flaky, fix it or track it in an issue rather than masking it.
 
 ## Rule 9: One assertion theme per test, named after what fails
 
@@ -272,6 +272,34 @@ context.runAtTick((long) step * 5, context::complete);
 ```
 
 To prove a fix, run the batch alone with the heap capped to the CI runner's default (about 1.75 GB on a private-repo runner) and check that the log ends with "All dimensions are saved".
+
+## Rule 13: One chain of waits per test
+
+A scheduled step can run late. `GameTestState` keeps its pending steps in a hash map and walks it once a tick. The walk visits as many entries as the map held when it began. If a step schedules another step during the walk, the added entry can use up a visit, and a step that is due gets missed until a later tick. A polling loop schedules a step every tick, so it can delay any other step waiting beside it. The result is a rare failure that looks like a bug in the mod.
+
+So a step that schedules more steps, polling loops included, must be the only thing pending when it runs. Start the next wait inside the callback of the one before it:
+
+```java
+// WRONG: the loop can delay the check until the lamp is already back on
+context.waitAndRun(JAM_TICKS - 20, () -> context.assertFalse(lit(context), "Still jammed"));
+pollUntil(context, () -> lit(context), context::complete);
+
+// RIGHT: one step pending at a time
+context.waitAndRun(JAM_TICKS - 20, () -> {
+  context.assertFalse(lit(context), "Still jammed");
+  pollUntil(context, () -> lit(context), context::complete);
+});
+```
+
+Several steps scheduled up front are safe as long as none of them schedules anything while another is pending. `runAtEveryTick` counts as pending until the tick limit. To check something every tick and then poll, schedule the checks in a loop that stops before the tick where the polling starts.
+
+Before scheduling anything, ask whether the test needs time to pass at all:
+
+- **How long something takes is a rule, so it belongs in a unit test** that moves the clock itself. The gametest waits for the result and nothing else. Do not add a "not finished yet" check that has to land in a gap of a few ticks.
+- **If the effect is immediate, assert it straight after the call**, with no wait.
+- **Wait for a result, never for a guessed tick.** Poll for the condition with a limit that fails with a message.
+
+Never fix a late step with a longer wait or a wider limit, and never patch Minecraft's test runner.
 
 ## Annotation Reference
 
@@ -542,6 +570,7 @@ Run the same task in CI on every PR so the suite gates merges. Guard every CI jo
 | A block you "removed" is still there, but only for fluids | `removeBlock` sets the pos to its own fluid state, so removing water re-places water | `setBlockState(pos, Blocks.AIR)` |
 | A test passes locally and times out on CI waiting for a villager or mob to act | The test waits on NPC AI: random goal timers, or another test's blocks in reach | Turn AI off, assert the condition the AI acts on and drive movement yourself (Rules 6 and 11) |
 | A test that waits for background work times out on CI only | The test server runs ticks as fast as it can, so a tick limit can run out while the work is still going | End the test when the work reports it is done, and fail at once if the result is wrong |
+| A "still locked" or "not yet" check fails once in many runs | A polling loop ran beside the check and made it run late | One chain of waits, or move the timing to a unit test (Rule 13) |
 | An entity is never rained on no matter how you set the weather | The framework roofs every structure with barriers unless the test opts out | `@GameTest(skyAccess = true)`, and remember weather is world state so pin it per batch |
 | Every test passes, then the job hangs on "Saving worlds" until its time limit | The tests generated thousands of chunks in a single tick, and shutdown can't unload them | Spread the work across ticks (Rule 12) |
 
@@ -560,4 +589,5 @@ Run the same task in CI on every PR so the suite gates merges. Guard every CI jo
 - Don't skip unit tests. Every piece of logic gets parameterised JUnit tests under `src/test/java`; see Rule 10.
 - Don't write gametests beyond a feature's core happy paths and the occasional edge case or complex interaction that needs one; see Rule 10.
 - Don't generate many chunks in one tick; see Rule 12.
+- Don't run two waits side by side when either schedules more steps, and don't patch Minecraft's test runner; see Rule 13.
 - Don't ship a new gametest class without adding it to `fabric.mod.json`.
