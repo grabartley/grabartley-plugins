@@ -59,6 +59,7 @@ Design for a dedicated server with many players. Single player is a server with 
 ## Art, sound and text
 
 - The bar is a top Minecraft studio. Make models, animations and textures in Blockbench through the `bbmodel` MCP and export them (`geo-prop`), or as palette text (`item-sprite`). Never hand-edit the files. Finish them on renders outside the game, with the real client as the last check.
+- **Never commit a Blockbench project (`.bbmodel`), in any repo.** Projects live in the art folder outside it, as `geo-prop` sets out. Commit only the exported files the game loads: models, geometry, animations and textures. Every repo has `*.bbmodel` in its `.gitignore`, added before any art work starts. No test, script or build step reads a project. If a repo tracks one, copy it to the art folder, then remove it from the repo.
 - Vanilla materials use vanilla's own texture files.
 - Blocks and items look vanilla in GUI, hand, item frame and on the ground. Copy vanilla's `display` values (`block/block.json`, `block/thin_block.json`, `item/generated.json`, `item/handheld.json`) and only turn the facing. Builtin renderers scale and centre into 0..1, with no pose per mode and no custom arm. Prove it with first- and third-person screenshots beside a held vanilla block.
 - Recipes and behaviour follow Minecraft lore.
