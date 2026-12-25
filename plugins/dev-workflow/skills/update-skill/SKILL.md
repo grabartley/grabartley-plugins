@@ -40,12 +40,15 @@ Read per the `config` skill:
 	  Keep it as short as it can be with every rule intact. A general rule goes in dev-workflow, a
 	  platform rule in that platform's plugin, never in two of them, and no two may contradict each
 	  other, since they arrive in any order.
+	- An `autobuild.md` is the prompt every scheduled autobuild task reads. It is a plain file so that
+	  no session sees it as a skill: never turn it into one, or name it in a skill a person triggers.
 	- Bump the affected plugin's `version` in its `.claude-plugin/plugin.json`.
 5. **Validate.** `jq` every touched `.json` file to prove it parses, and re-read each changed
 	`SKILL.md` top to bottom for internal consistency (references to sections, templates, and
 	config keys that actually exist). When a `standards.md`, a `hooks.json` or `shared/` changed, run
 	`shared/test-inject-standards.sh`. It must pass: a standards file of 10,000 characters or more
-	reaches sessions cut off, so shorten it rather than raising the limit.
+	reaches sessions cut off, so shorten it rather than raising the limit. When `scripts/autobuild.py`
+	changed, run `python3 shared/test_autobuild.py`.
 6. **PR.** Run the `pr` skill from the worktree: commit, push, open the PR. Skip the gradle
 	format/test/build steps, this repo has no build; the validation in step 5 is the pre-commit
 	gate. No AI attribution anywhere.

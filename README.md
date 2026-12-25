@@ -61,6 +61,18 @@ The folder a session starts in decides which files it gets. A session that start
 
 These files are the only copy of the rules. A repo keeps only the rules unique to it. All three hooks link to `shared/inject-standards.sh`, and `shared/test-inject-standards.sh` checks them and the size limit.
 
+## Scheduled autobuild
+
+[`dev-workflow/autobuild.md`](plugins/dev-workflow/autobuild.md) tells a scheduled task how to pick the most important Ready issue in a repo, build it, merge it and tidy up. It is a plain file, not a skill, so other sessions never pick it over `build`. [`minecraft-modding/autobuild.md`](plugins/minecraft-modding/autobuild.md) adds the rules for mods.
+
+Each repo has its own scheduled task, with this as the whole prompt:
+
+```
+Read ~/.claude/plugins/marketplaces/grabartley-plugins/plugins/dev-workflow/autobuild.md and follow it for your-github-login/your-repo.
+```
+
+The repo needs CI, a clone in `github.devDir`, and a config entry with a `board`. `scripts/autobuild.py` keeps two runs out of the same repo and limits how many repos build at once. The `autobuild` keys in the config file set that limit and any rules for one repo.
+
 ## Plugins
 
 ### dev-workflow
