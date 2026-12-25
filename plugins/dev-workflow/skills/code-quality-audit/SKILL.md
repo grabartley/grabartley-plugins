@@ -26,8 +26,8 @@ Sweep a repository for quality problems, fix them all, and finish with one clean
 | Single source of truth | The same constant, list, rule or text defined in more than one place. Give it one home. |
 | KISS | Machinery heavier than the job needs, such as a long run of near-identical methods that a small helper would replace. |
 | Dead code | Unreferenced classes, methods, constants and locals, and production code that only tests use. Delete it, or move test-only helpers into the test source set. |
-| Fake tests | Tests that can't fail: no assertion, assertions on constants or on the test's own setup, swallowed exceptions, source-scanning tests, reflection on structure rather than behaviour, and tests that compare a result with the same code path that produced it. |
-| Test mapping | Unit tests that break the naming rule in the standards, by name or package. |
+| Fake tests | Tests that can't fail: no assertion, assertions on constants or on the test's own setup, swallowed exceptions, tests that check a file exists or what a source, asset, data or config file contains, reflection on structure rather than behaviour, and tests that compare a result with the same code path that produced it. |
+| Test mapping | Unit tests that break the naming rule in the standards, by name or package. A test with no class behind it is deleted, not renamed. |
 | Flaky tests | Tests that failed on the main branch without a code change. |
 | Packages | Flat packages with clear feature seams, and code in the wrong source set. |
 | Docs | README, design docs and guides that disagree with the code: settings, commands, defaults, names, counts, paths and broken links. |
