@@ -293,6 +293,10 @@ context.waitAndRun(JAM_TICKS - 20, () -> {
 
 Several steps scheduled up front are safe as long as none of them schedules anything while another is pending. `runAtEveryTick` counts as pending until the tick limit. To check something every tick and then poll, schedule the checks in a loop that stops before the tick where the polling starts.
 
+**Shared helpers hide steps.** A helper that calls `runAtEveryTick` or `waitAndRun` leaves steps pending in every test that uses it, so read what each helper schedules before adding a wait beside it. The usual culprit is a helper that ticks a test player, since a `ServerPlayerEntity` with no client never runs `playerTick()` by itself. Tick those players from one `ServerTickEvents.END_SERVER_TICK` listener in the shared test player class, and drop each player once it is removed. That adds no steps to the test. Test steps run earlier in the same server tick, so a player acts on a step's changes in the tick they are made.
+
+When searching a suite for this, follow helpers, static imports and callbacks passed into helpers, not just direct calls in the test class.
+
 Before scheduling anything, ask whether the test needs time to pass at all:
 
 - **How long something takes is a rule, so it belongs in a unit test** that moves the clock itself. The gametest waits for the result and nothing else. Do not add a "not finished yet" check that has to land in a gap of a few ticks.
