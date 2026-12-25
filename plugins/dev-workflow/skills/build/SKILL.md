@@ -7,7 +7,7 @@ description: Build or implement a feature end to end, optionally from a GitHub i
 
 ## Config
 
-Read per the `config` skill. `<slug>` is the current repo:
+Read per the `config` skill. `<slug>` is the current repo and `<main>` its default branch:
 - `repos.<slug>.board.statusOptions` for the status names used below. No board config means skip board moves and say so.
 - The GitHub login of the developer running build, resolved with `gh api user --jq .login`. Never guess it and never reuse a login from an earlier session.
 - `repos.<slug>.issueFlow.ciGreenBeforeQa`: when true, move to `QA testing` only after CI has completed green; when false, after CI is running.
@@ -34,7 +34,7 @@ Read per the `config` skill. `<slug>` is the current repo:
 13. Move the issue to `QA testing` only after the PR is marked ready for review and the `ciGreenBeforeQa` condition is met. If CI fails, keep the issue in `In progress`, fix the failures on the same branch, and re-validate before transitioning.
 14. After the PR is ready and the `QA testing` transition lands, always provide a detailed manual QA checklist to the developer. The checklist covers what automated validation could not; items already verified automatically are listed as pre-verified with a pointer to the evidence.
 15. If PR code changes after the PR is opened, check whether the PR description still matches the current branch state, and update it if needed so it reflects the final state only.
-16. Leave the issue in `QA testing` until the PR is merged. The merge is the QA sign-off: once it lands, verify the assignment, move the issue to `Done`, and delete the worktree and its local branch. Never leave either step to the developer. The work is not done until the CI run on `main` for the merge commit has completed green: watch it with `gh run list --repo <slug> --branch main --commit <merge-sha>` and `gh run watch`. If it fails, fix it on a new branch. If it runs well past its usual time, rule 20 applies: cancel it with `gh run cancel`, find out why, and fix that too.
+16. Leave the issue in `QA testing` until the PR is merged. The merge is the QA sign-off: once it lands, verify the assignment, move the issue to `Done`, and delete the worktree and its local branch. Never leave either step to the developer. The work is not done until the CI run on `<main>` for the merge commit has completed green: watch it with `gh run list --repo <slug> --branch <main> --commit <merge-sha>` and `gh run watch`. If it fails, fix it on a new branch. If it runs well past its usual time, rule 20 applies: cancel it with `gh run cancel`, find out why, and fix that too.
 17. Every code change must also update any docs it invalidates. Audit `README.md`, in-repo docs, and the linked issue body before committing; ship doc edits in the same PR as the code change. When the repo's plugin has a `readme` skill (Minecraft mods have one in minecraft-modding), every `README.md` edit follows it.
 18. If QA finds issues after handoff, re-enter the build flow for the same issue: move it back to `In progress`, continue on the existing branch and PR, and pass back through the review gate before marking it ready again. Do not open a new issue for the same scope.
 19. No pull request becomes ready for review while the branch still carries comments the standards do not allow. Where the standards ban comments outright, the review gate strips them, and the `strip-comments` skill's verification is what proves only comments went.
@@ -57,7 +57,7 @@ Read per the `config` skill. `<slug>` is the current repo:
 11. Wait on CI per the `ciGreenBeforeQa` setting and report status.
 12. Verify the assignment, then move the issue to `QA testing` when CI is satisfied and the PR is ready for human verification.
 13. Provide a detailed manual QA checklist that the developer can run step by step.
-14. Once the PR is merged, verify the assignment, move the issue to `Done`, and delete the worktree and its local branch. Then check that the CI run on `main` for the merge commit completes green, per Critical Rule 16.
+14. Once the PR is merged, verify the assignment, move the issue to `Done`, and delete the worktree and its local branch. Then check that the CI run on `<main>` for the merge commit completes green, per Critical Rule 16.
 
 ## Review Gate
 

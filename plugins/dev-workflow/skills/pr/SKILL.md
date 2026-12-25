@@ -14,7 +14,7 @@ Read per the `config` skill:
 - `commands.format` / `commands.test` / `commands.compile`, defaults: `./gradlew spotlessApply`, `./gradlew test {tests}`, `./gradlew assemble testClasses`. In `commands.test`, `{tests}` stands for the selected tests in the form the runner takes them; for Gradle that is one `--tests <fully.qualified.ClassTest>` per class
 - `javaVersion`, activate before running gradle (`jenv local <v>` or `sdk use java <v>-amzn`)
 - `issueFlow.prTemplate`: when true, the PR body follows `.github/PULL_REQUEST_TEMPLATE.md` headings (for example `What` / `Why` / `How` / `Testing` / `Reference`), with the issue link under the final heading
-- `<slug>` below means the current repo, resolved as in the `config` skill
+- `<slug>` below means the current repo, resolved as in the `config` skill, and `<main>` its default branch
 
 ## Local Checks
 
@@ -36,7 +36,7 @@ Suites that cannot run a subset, such as Fabric game tests, run in CI only. When
 5. Push: `git push origin <branch-name>`
 6. Create PR with a body file to preserve markdown formatting and avoid shell interpolation issues:
 	- Write body markdown to a temp file (example: `.claude/tmp/pr-body.md`) and include real newlines.
-	- Create PR: `gh pr create --repo <slug> --base main --head <branch-name> --title "<title>" --body-file .claude/tmp/pr-body.md`
+	- Create PR: `gh pr create --repo <slug> --base <main> --head <branch-name> --title "<title>" --body-file .claude/tmp/pr-body.md`
 	- Add `--draft` when the `build` skill is driving this flow, its review gate marks the PR ready later.
 	- If updating an existing PR body, use: `gh pr edit <pr-number> --repo <slug> --body-file .claude/tmp/pr-body.md`
 	- Title: `<type>: <description>` (same style as commit message)

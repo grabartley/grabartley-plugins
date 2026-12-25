@@ -10,6 +10,9 @@
 			"compile": "./gradlew assemble testClasses"
 		},
 		"javaVersion": 21,
+		"autobuild": {
+			"maxBuilds": 3
+		},
 		"blockbench": {
 			"projectsDir": "~/blockbench"
 		}
@@ -43,6 +46,10 @@
 				"milestonesAutomated": false,
 				"ciGreenBeforeQa": true,
 				"prTemplate": false
+			},
+			"autobuild": {
+				"rules": [],
+				"artists": []
 			},
 			"minecraft": {
 				"imagesBranch": "images",

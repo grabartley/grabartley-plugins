@@ -49,10 +49,10 @@ branch, do it, and say plainly that splitting it would keep both reviewable.
 
 Branch-scoped is what the `build` skill's review gate runs, and it is the common case. It asks a
 narrower question, "did this change leave comments behind", so it produces a diff proportional to
-the change rather than to the repo:
+the change rather than to the repo. `<main>` is the repo's default branch:
 
 ```bash
-git diff --name-only origin/main...HEAD -- '*.java' | xargs python3 scripts/strip_comments.py
+git diff --name-only origin/<main>...HEAD -- '*.java' | xargs python3 scripts/strip_comments.py
 ```
 
 Everything below applies to both. The survey in Step 1 is cheaper branch-scoped but not optional:

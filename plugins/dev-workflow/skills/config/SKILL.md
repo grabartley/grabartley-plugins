@@ -55,6 +55,7 @@ FORMAT_CMD=$(jq -r --arg r "$REPO" '.repos[$r].commands.format // .defaults.comm
 | `github.devDir` | pr-local-review, promo-material | Where local clones live, default `~/dev` |
 | `defaults.commands.{format,test,compile}` | pr, build, strip-comments, run-tests | Shell commands for format, running only the selected tests (`{tests}` marks where they go), and compiling every source set without tests |
 | `defaults.javaVersion` | pr, build | JDK to activate before gradle runs |
+| `defaults.autobuild.maxBuilds` | autobuild | How many repos may have a scheduled run building at once, default 3 |
 | `defaults.blockbench.projectsDir` | minecraft-modding plugin | Where Blockbench `.bbmodel` projects live outside any repo, default `~/blockbench` |
 | `repos.<slug>.worktreePrefix` | worktree | Worktree dir prefix, defaults to the repo name |
 | `repos.<slug>.copyRunDir` | worktree | Copy `run/` into new worktrees (Fabric dev env) |
@@ -64,6 +65,8 @@ FORMAT_CMD=$(jq -r --arg r "$REPO" '.repos[$r].commands.format // .defaults.comm
 | `repos.<slug>.issueFlow.milestonesAutomated` | create-issue | Release pipeline owns milestones, never set by hand |
 | `repos.<slug>.issueFlow.ciGreenBeforeQa` | build | Require CI green, not just running, before `QA testing` |
 | `repos.<slug>.issueFlow.prTemplate` | pr | Follow `.github/PULL_REQUEST_TEMPLATE.md` headings |
+| `repos.<slug>.autobuild.rules` | autobuild | Extra rules for scheduled runs in this repo, each one a sentence or two. They win over `autobuild.md` |
+| `repos.<slug>.autobuild.artists` | autobuild | Other logins whose assigned issues a scheduled run may pick up |
 | `repos.<slug>` | every plugin with a `standards.md` | Listing a repo turns on the injected coding standards there |
 | `repos.<slug>.minecraft.*` | minecraft-modding plugin | Having this section turns on the Minecraft standards. Images branch, dev world name, gametest templates |
 | `repos.<slug>.runelite.*` | runelite-dev plugin | Having this section turns on the RuneLite standards. Runner jar glob, client log path, Plugin Hub coordinates |
