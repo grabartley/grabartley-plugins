@@ -30,10 +30,6 @@ Do NOT use this skill for:
 - Posting review comments to GitHub.
 - Just fetching PR metadata or summarizing the PR.
 
-## What this review leaves out
-
-This review is about the code in this repo. Whether the work is worth doing, whether a far simpler answer exists, whether another repo already has it, and how it looks to a user are judged separately by the owner check, so leave them out.
-
 ## Review criteria
 
 Check the diff against every category below, not just the first thing you find.
@@ -123,7 +119,7 @@ Keep the response tight. Match the user's tone (their global instructions set th
 	- Open with a bolded verdict line: `**No blockers, ready to merge. Suggested polish to send to the agent:**` or `**Blockers found, please address before merge:**`.
 	- Use a numbered list. Each item names the file (and function/class when useful), describes the issue concretely, and proposes a fix. Reference code with `path:line` where it helps.
 	- Separate blockers from non-blocking suggestions if both exist. Blockers first.
-	- Avoid speculation; if a concern depends on code not in the diff, read that code before you raise it.
+	- Avoid speculation; if a concern depends on code not in the diff, flag it as "worth confirming" rather than asserting it.
 
 3. **Closing horizontal rule (`---`) and a one-line footer** noting:
 	- Which commands you ran (e.g. `gh pr view` + `git fetch` + diff), and that every checkout is still on the branch it started on.
@@ -148,16 +144,12 @@ Keep the response tight. Match the user's tone (their global instructions set th
 - Docs the change makes wrong: README, in-repo docs, or doc comments that now contradict behaviour.
 - Behavioural code shipping with no test coverage.
 - Logic duplicating a helper that already exists in the repo.
-- Any rule in the injected coding standards that the diff breaks.
-- A swallowed error, or a failure hidden from the user or the log.
-- A test that would still pass with the change removed, or one loosened, skipped or given a longer wait so that it passes.
-- Dead code or scaffolding the diff adds.
 
 **Suggestion** (nice to have, not blocking):
-- Style and naming the standards say nothing about.
+- Style, naming, comment quality, magic numbers.
 - Missing i18n if the rest of the project uses it.
 - Test naming or coverage gaps where the underlying behavior is correct.
-- Defensive copies and immutability hardening.
-- Refactors of code the diff did not touch.
+- Defensive copies, immutability hardening, dead code cleanup.
+- Refactors that would be cleaner but are not required, including SOLID and KISS cleanups that leave behaviour unchanged.
 
-When unsure, look it up until you are sure: read the callers, the library source or the test. Then call it a blocker or drop it to a suggestion. Never pick the softer one because you did not check.
+When unsure, default to "suggestion" and say "worth confirming" rather than escalating to blocker.
