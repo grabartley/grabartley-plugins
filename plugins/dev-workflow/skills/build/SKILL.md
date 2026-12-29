@@ -49,21 +49,22 @@ Read per the `config` skill. `<slug>` is the current repo and `<main>` its defau
 	- Extract acceptance criteria, constraints, and references.
 4. If no issue is provided, run the `create-issue` skill to create one before coding. Use the created issue as the tracking artifact for all subsequent status moves.
 5. Run the duplicate work check in Critical Rule 3. Stop and report if the issue is already being worked on.
-6. Assign the issue to the developer who called build and confirm the assignment landed.
-7. Verify the assignment, then move the issue to `In progress`.
-8. Have the plan checked, then implement the feature. Skip the check only when the work is a one-line fix with one obvious answer:
+6. Work out the plan, then have it checked before claiming the issue. Skip the check only for a one-line fix with one obvious answer:
 	```bash
 	python3 "${CLAUDE_PLUGIN_ROOT}/scripts/owner_check.py" plan <slug> <issue> <<'PLAN'
 	<what you will change, where, and why it is the simplest proper answer>
 	PLAN
 	```
-	It takes about a minute. On a fail, change the plan, or drop the work and report why it is not worth doing. Do not argue with it or reword the same plan.
-9. Invoke the `pr` skill for its local checks, commit, push, and draft PR creation. The local checks cover only the tests the change touches; CI runs the full suite.
-10. Run the review gate below: review, fix, then automated QA, then mark the PR ready for review.
-11. Wait on CI per the `ciGreenBeforeQa` setting and report status.
-12. Verify the assignment, then move the issue to `QA testing` when CI is satisfied and the PR is ready for human verification.
-13. Provide a detailed manual QA checklist that the developer can run step by step.
-14. Once the PR is merged, verify the assignment, move the issue to `Done`, and delete the worktree and its local branch. Then check that the CI run on `<main>` for the merge commit completes green, per Critical Rule 16.
+	It takes about a minute. On a fail, fix the plan itself, never just its wording, and check it again. If it fails twice, or the work is not worth doing, remove the worktree and its branch, leave the issue where it is, and report why.
+7. Assign the issue to the developer who called build and confirm the assignment landed.
+8. Verify the assignment, then move the issue to `In progress`.
+9. Implement the feature.
+10. Invoke the `pr` skill for its local checks, commit, push, and draft PR creation. The local checks cover only the tests the change touches; CI runs the full suite.
+11. Run the review gate below: review, fix, then automated QA, then mark the PR ready for review.
+12. Wait on CI per the `ciGreenBeforeQa` setting and report status.
+13. Verify the assignment, then move the issue to `QA testing` when CI is satisfied and the PR is ready for human verification.
+14. Provide a detailed manual QA checklist that the developer can run step by step.
+15. Once the PR is merged, verify the assignment, move the issue to `Done`, and delete the worktree and its local branch. Then check that the CI run on `<main>` for the merge commit completes green, per Critical Rule 16.
 
 ## Review Gate
 

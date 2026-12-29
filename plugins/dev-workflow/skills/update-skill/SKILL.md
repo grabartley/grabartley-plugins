@@ -47,9 +47,8 @@ Read per the `config` skill:
 	`SKILL.md` top to bottom for internal consistency (references to sections, templates, and
 	config keys that actually exist). When a `standards.md`, a `hooks.json` or `shared/` changed, run
 	`shared/test-inject-standards.sh`. It must pass: a standards file of 10,000 characters or more
-	reaches sessions cut off, so shorten it rather than raising the limit. When `scripts/autobuild.py`
-	changed, run `python3 shared/test_autobuild.py`, and `python3 shared/test_owner_check.py` when
-	`scripts/owner_check.py` changed.
+	reaches sessions cut off, so shorten it rather than raising the limit. When a file in
+	`scripts/` changed, run every `shared/test_*.py`.
 6. **PR.** Run the `pr` skill from the worktree: commit, push, open the PR. Skip the gradle
 	format/test/build steps, this repo has no build; the validation in step 5 is the pre-commit
 	gate. No AI attribution anywhere.

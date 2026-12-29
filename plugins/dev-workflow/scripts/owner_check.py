@@ -9,40 +9,39 @@ import os
 import re
 import shlex
 import shutil
-import subprocess
 import sys
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from plugin_tools import Config, ScriptError, config_path, run
+
 OWNER_RULES = Path.home() / ".claude/CLAUDE.md"
 BRIEF = Path(__file__).resolve().parents[1] / "owner-check.md"
 CHATGPT_CODEX = Path("/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex")
 GPT_MODEL = "gpt-6.3-astra"
+STARTED = time.monotonic()
+CHECK_SECONDS = 420
 JUDGE_SECONDS = 240
 MAX_FAILS = 2
-MAX_IMAGES = 16
+ALONE = "Run `gh pr ready` or `gh pr merge` in a command of its own, for one PR, with the number and --repo written out."
 MAX_DIFF_CHARS = 150_000
-MAX_WORDS_CHARS = 12_000
+MAX_WORDS_CHARS = 40_000
 SENSE = ("who_hits_this", "simplest_answer", "cause_or_symptom", "already_exists", "dropped_or_deferred")
 LOOKS = ("what_a_user_sees",)
 BLOCKER = ("question", "problem", "proof", "instead")
-AI_MARKS = re.compile(r"claude\.ai/code/session|Generated with \[?Claude|Co-Authored-By: Claude", re.I)
-API_MERGE = re.compile(r"pulls/\d+/merge\b|mergePullRequest|markPullRequestReadyForReview|enablePullRequestAutoMerge")
+AI_MARKS = re.compile(r"claude\.ai/code/session|^\W*Generated with \[?Claude|^Co-Authored-By: Claude", re.I | re.M)
+API_MERGE = re.compile(r"repos/([^/]+/[^/]+)/pulls/\d+/merge(?:\?|$)")
+GRAPHQL_MERGE = re.compile(r"mergePullRequest|markPullRequestReadyForReview|enablePullRequestAutoMerge")
+UPLOADED_IMAGE = re.compile(r"(?:!\[[^\]]*\]\(|<img[^>]+src=[\"'])https://github\.com/user-attachments/")
+SHELLS = ("bash", "sh", "zsh")
 VALUE_FLAGS = {"-b", "--body", "-F", "--body-file", "-t", "--subject", "-A", "--author-email", "--match-head-commit"}
-SEPARATORS = ";&|()\n"
+SEPARATORS = ";&|()`\n"
 
 
-class CheckError(Exception):
-    pass
-
-
-def run(*command, **options):
-    result = subprocess.run([str(part) for part in command], capture_output=True, text=True, **options)
-    if result.returncode != 0:
-        raise CheckError(f"{' '.join(map(str, command[:4]))} failed: {(result.stderr.strip() or result.stdout.strip())[-500:]}")
-    return result.stdout
+def start(*command, seconds=CHECK_SECONDS, **options):
+    return run(*command, deadline=min(STARTED + CHECK_SECONDS, time.monotonic() + seconds), **options)
 
 
 def object_schema(properties):
@@ -58,29 +57,6 @@ def verdict_schema(questions):
     return object_schema({**{name: text for name in questions}, "blockers": blockers, "verdict": verdict})
 
 
-def config_path():
-    default = Path.home() / ".grabartley-plugins" / "config.json"
-    return Path(os.environ.get("GRABARTLEY_PLUGINS_CONFIG") or default).expanduser()
-
-
-class Projects:
-    def __init__(self):
-        try:
-            config = json.loads(config_path().read_text())
-        except FileNotFoundError:
-            config = {}
-        except ValueError as error:
-            raise CheckError(f"cannot read {config_path()}: {error}")
-        self.slugs = list(config.get("repos", {}))
-        self.dev_dir = Path(config.get("github", {}).get("devDir", "~/dev")).expanduser()
-
-    def folder(self, slug):
-        return self.dev_dir / slug.split("/")[1]
-
-    def others(self, slug):
-        return [self.folder(other) for other in self.slugs if other != slug and self.folder(other).is_dir()]
-
-
 class OwnerWords:
     """What the owner typed in a session, straight from its transcript."""
 
@@ -89,7 +65,7 @@ class OwnerWords:
         if transcript and Path(transcript).is_file():
             with open(transcript, errors="ignore") as lines:
                 for line in lines:
-                    if '"kind":"human"' in line:
+                    if '"kind":"human"' in line and line.endswith("\n"):
                         self.read(json.loads(line))
 
     def read(self, entry):
@@ -108,18 +84,26 @@ class OwnerWords:
         return max((sent for sent, _ in self.messages), default="")
 
     def text(self):
-        return "\n---\n".join(text for _, text in self.messages)[-MAX_WORDS_CHARS:] or "None. Go by the ticket."
+        return "\n---\n".join(text for _, text in self.messages) or "None. Go by the ticket."
+
+
+def fit(text, limit, path):
+    """Keeps the whole text in a file, and cuts the middle out of what goes in the prompt when it is too long."""
+    path.write_text(text)
+    if len(text) <= limit:
+        return text
+    return f"{text[:limit // 2]}\n[The middle is cut here. Read the whole text in {path}]\n{text[-limit // 2:]}"
 
 
 def session_transcript():
     session = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
-    return next((Path.home() / ".claude/projects").glob(f"*/{session}.jsonl"), None) if session else None
+    return next((Path.home() / ".claude/config").glob(f"*/{session}.jsonl"), None) if session else None
 
 
 def ask_gpt(prompt, questions, folder, images, work):
     codex = CHATGPT_CODEX if CHATGPT_CODEX.is_file() else shutil.which("codex")
     if not codex:
-        raise CheckError("Codex is not installed")
+        raise ScriptError("Codex is not installed")
     schema, answer = work / f"{questions[0]}-schema.json", work / f"{questions[0]}-answer.json"
     schema.write_text(json.dumps(verdict_schema(questions)))
     command = [codex, "exec", "--ephemeral", "--ignore-user-config", "--skip-git-repo-check", "-s", "read-only"]
@@ -127,7 +111,7 @@ def ask_gpt(prompt, questions, folder, images, work):
     command += ["-C", folder, "--output-schema", schema, "-o", answer]
     for image in images:
         command += ["-i", image]
-    run(*command, "-", input=prompt, timeout=JUDGE_SECONDS)
+    start(*command, "-", input=prompt, seconds=JUDGE_SECONDS)
     return json.loads(answer.read_text())
 
 
@@ -136,25 +120,28 @@ def ask_opus(prompt, questions, folder, images, work):
         prompt += "\n\n## Images to open\n" + "\n".join(map(str, images))
     command = ["claude", "-p", "--safe-mode", "--model", "opus", "--no-session-persistence", "--output-format", "json"]
     command += ["--tools", "Read,Grep,Glob", "--allowedTools", "Read,Grep,Glob", "--permission-mode", "dontAsk"]
-    command += ["--json-schema", json.dumps(verdict_schema(questions)), "--add-dir", work, Projects().dev_dir]
+    command += ["--json-schema", json.dumps(verdict_schema(questions)), "--add-dir", work, Config().dev_dir]
     env = {name: value for name, value in os.environ.items() if not name.startswith("CLAUDE")}
-    return json.loads(run(*command, input=prompt, cwd=folder, env=env, timeout=JUDGE_SECONDS))["structured_output"]
+    return json.loads(start(*command, input=prompt, cwd=folder, env=env, seconds=JUDGE_SECONDS))["structured_output"]
 
 
 def ask(prompt, questions, folder, images, work):
     problems = []
     for name, answer in (("GPT", ask_gpt), ("Opus, because GPT could not run", ask_opus)):
         try:
-            return {**answer(prompt, questions, folder, images, work), "judge": name}
-        except (CheckError, OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
+            verdict = answer(prompt, questions, folder, images, work)
+            if not isinstance(verdict, dict):
+                raise ScriptError("gave no verdict")
+            return {**verdict, "judge": name}
+        except (ScriptError, OSError, ValueError, KeyError) as error:
             problems.append(f"{name}: {error}")
-    raise CheckError("no judge could run. " + " ".join(problems))
+    raise ScriptError("no judge could run. " + " ".join(problems))
 
 
-def judge(slug, projects, sections, folder, work, shown="", images=()):
+def judge(slug, config, sections, folder, work, shown="", images=()):
     """Asks about sense, and about looks when there are images, at the same time."""
     rules = OWNER_RULES.read_text() if OWNER_RULES.is_file() else "None."
-    others = "\n".join(map(str, projects.others(slug)))
+    others = "\n".join(map(str, (config.folder(other) for other in config.repos if other != slug and config.folder(other).is_dir())))
     known = [("The owner's standing rules for all work", rules), ("The owner's other repos, read only", others), *sections]
     parts = [(SENSE, "Sense", known, ())]
     if images:
@@ -191,9 +178,9 @@ class PullRequest:
     FIELDS = "number,url,title,body,headRefOid,baseRefName,closingIssuesReferences,commits"
 
     def __init__(self, selector, slug, folder):
-        command = ["gh", "pr", "view", *([selector] if selector else []), *(["--repo", slug] if slug else [])]
-        self.data = json.loads(run(*command, "--json", self.FIELDS, cwd=folder))
-        self.slug = "/".join(self.data["url"].split("/")[3:5])
+        command = ["gh", "pr", "view", *([selector] if selector else []), *(["--repo", slug] if selector else [])]
+        self.data = json.loads(start(*command, "--json", self.FIELDS, cwd=folder))
+        self.slug = slug
         self.number = self.data["number"]
 
     def state(self):
@@ -207,53 +194,52 @@ class PullRequest:
     def tickets(self):
         texts = []
         for issue in self.data["closingIssuesReferences"]:
-            ticket = json.loads(run("gh", "issue", "view", issue["url"], "--json", "title,body"))
+            ticket = json.loads(start("gh", "issue", "view", issue["url"], "--json", "title,body"))
             texts.append(f"{ticket['title']}\n{ticket['body']}")
         return "\n---\n".join(texts) or "None linked."
 
     def check_out(self, clone, work):
         """Copies the change out of the clone, so no checkout or branch is touched."""
         head = self.data["headRefOid"]
-        run("git", "-C", clone, "fetch", "-q", "origin", f"refs/pull/{self.number}/head", self.data["baseRefName"])
-        base = run("gh", "api", f"repos/{self.slug}/compare/{self.data['baseRefName']}...{head}", "--jq", ".merge_base_commit.sha").strip()
+        start("git", "-C", clone, "fetch", "-q", "origin", f"refs/pull/{self.number}/head", self.data["baseRefName"])
+        base = start("gh", "api", f"repos/{self.slug}/compare/{self.data['baseRefName']}...{head}", "--jq", ".merge_base_commit.sha").strip()
         folder, archive = work / "change", work / "change.tar"
         folder.mkdir()
-        run("git", "-C", clone, "archive", "-o", archive, head)
-        run("tar", "-xf", archive, "-C", folder)
-        diff = run("git", "-C", clone, "diff", base, head, errors="replace")
-        (work / "change.diff").write_text(diff)
+        start("git", "-C", clone, "archive", "-o", archive, head)
+        start("tar", "-xf", archive, "-C", folder)
+        diff = start("git", "-C", clone, "diff", base, head, errors="replace")
         return folder, diff
 
     def images(self, work):
-        """The first screenshots the description shows."""
+        """The screenshots the description shows."""
+        if UPLOADED_IMAGE.search(self.data["body"]):
+            raise ScriptError("it cannot open images uploaded on the GitHub page. Link them from a repo instead")
         pattern = r"https://(?:github\.com/([^/\s]+/[^/\s]+)/(?:blob|raw)|raw\.githubusercontent\.com/([^/\s]+/[^/\s]+))/([^/\s]+)/([^\s?#)\"'>]+\.(?:png|jpe?g|webp))"
         saved = []
-        for viewed, raw, ref, name in list(dict.fromkeys(re.findall(pattern, self.data["body"], re.I)))[:MAX_IMAGES]:
+        for viewed, raw, ref, name in list(dict.fromkeys(re.findall(pattern, self.data["body"], re.I))):
             path = work / f"image-{len(saved) + 1}-{Path(name).name}"
-            blob = run("gh", "api", f"repos/{viewed or raw}/contents/{name}?ref={ref}", "--jq", ".git_url").strip()
-            path.write_bytes(base64.b64decode(run("gh", "api", blob, "--jq", ".content")))
+            blob = start("gh", "api", f"repos/{viewed or raw}/contents/{name}?ref={ref}", "--jq", ".git_url").strip()
+            path.write_bytes(base64.b64decode(start("gh", "api", blob, "--jq", ".content")))
             saved.append(path)
         return saved
 
 
-def judge_pull_request(pull, words, projects):
-    clone = projects.folder(pull.slug)
+def judge_pull_request(pull, words, config):
+    clone = config.folder(pull.slug)
     if not clone.is_dir():
-        raise CheckError(f"{clone} is not cloned")
+        raise ScriptError(f"{clone} is not cloned")
     with tempfile.TemporaryDirectory(prefix="owner-check-") as temporary:
         work = Path(temporary).resolve()
         folder, diff = pull.check_out(clone, work)
         images = pull.images(work)
         shown = "\n".join(f"Image {index}: {path.name}" for index, path in enumerate(images, 1))
-        if len(diff) > MAX_DIFF_CHARS:
-            diff = f"{diff[:MAX_DIFF_CHARS]}\n[Cut here. The rest is in {work / 'change.diff'}]"
         sections = [
-            ("What the owner typed in this session. Some may be about other work", words.text()),
+            ("What the owner typed in this session. Some may be about other work", fit(words.text(), MAX_WORDS_CHARS, work / "owner-words.txt")),
             ("Ticket", pull.tickets()),
             ("The author's description", f"{pull.data['title']}\n{pull.data['body']}"),
-            ("Diff", diff),
+            ("Diff", fit(diff, MAX_DIFF_CHARS, work / "change.diff")),
         ]
-        return judge(pull.slug, projects, sections, folder, work, f"{pull.data['title']}\n{pull.data['body']}\n\n{shown}", images)
+        return judge(pull.slug, config, sections, folder, work, f"{pull.data['title']}\n{pull.data['body']}\n\n{shown}", images)
 
 
 class Record:
@@ -272,10 +258,12 @@ class Record:
         fails = [] if passed(answers) else self.data["fails"] + [now]
         self.data = {"fails": fails, "state": state, "report": report(answers), "passed": passed(answers)}
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(json.dumps(self.data, indent=2))
+        unfinished = self.path.with_suffix(".tmp")
+        unfinished.write_text(json.dumps(self.data, indent=2))
+        os.replace(unfinished, self.path)
 
 
-def blocked_reason(pull, transcript, projects):
+def blocked_reason(pull, transcript, config):
     """Why this pull request may not go ahead, or None when the owner check passed."""
     if pull.has_ai_marks():
         return "The PR or a commit carries a session link or AI attribution. Remove it, then try again."
@@ -284,7 +272,7 @@ def blocked_reason(pull, transcript, projects):
         return None
     fails = record.fails_since(words.last_time())
     if len(fails) < MAX_FAILS and not (fails and record.data["state"] == pull.state()):
-        record.save(pull.state(), judge_pull_request(pull, words, projects))
+        record.save(pull.state(), judge_pull_request(pull, words, config))
         if record.data["passed"]:
             return None
         fails = record.fails_since(words.last_time())
@@ -295,11 +283,25 @@ def blocked_reason(pull, transcript, projects):
     return f"{record.data['report']}\n{advice}"
 
 
+def without_comments(command):
+    quoted = r"'[^']*'|\"(?:\\.|[^\"\\])*\"|\\."
+    return re.sub(rf"({quoted})|(?<![^\s;&|()])#[^\n]*", lambda match: match[1] or "", command, flags=re.S)
+
+
+def without_heredocs(command):
+    """Leaves out heredoc text, except when a shell reads it as commands."""
+    shells = re.compile(rf"(?:^|[\s;&|(])(?:{'|'.join(SHELLS)})\b[^\n;&|]*$")
+
+    def replace(match):
+        body = f"\n{match[4]}" if shells.search(command[:match.start()].rsplit("\n", 1)[-1]) else ""
+        return match[3] + body
+
+    return re.sub(r"<<-?\s*(['\"]?)(\w+)\1([^\n]*)\n(.*?)\n?[ \t]*\2(?=\n|$)", replace, command, flags=re.S)
+
+
 def segments(command):
-    """The simple commands in a shell command, with heredoc text left out."""
-    command = re.sub(r"<<-?\s*(['\"]?)(\w+)\1([^\n]*)\n.*?\n\s*\2(?=\n|$)", r"\3", command, flags=re.S)
-    command = command.replace("\\\n", " ")
-    lexer = shlex.shlex(command, posix=True, punctuation_chars=SEPARATORS)
+    """The simple commands in a shell command."""
+    lexer = shlex.shlex(without_comments(without_heredocs(command)).replace("\\\n", " "), posix=True, punctuation_chars=SEPARATORS)
     lexer.whitespace, lexer.whitespace_split, lexer.commenters = " \t\r", True, ""
     current = []
     for token in lexer:
@@ -312,61 +314,108 @@ def segments(command):
 
 
 def nested_commands(tokens):
-    for index, token in enumerate(tokens[:-1]):
-        if Path(token).name in ("bash", "sh", "zsh") and re.fullmatch(r"-\w*c", tokens[index + 1]) and index + 2 < len(tokens):
-            yield tokens[index + 2]
-        elif token == "eval":
+    names = [Path(token).name for token in tokens]
+    for index, name in enumerate(names):
+        if name in SHELLS:
+            yield from (tokens[at + 1] for at in range(index + 1, len(tokens) - 1) if re.fullmatch(r"-\w*c", tokens[at]))
+        elif name == "eval":
             yield " ".join(tokens[index + 1:])
     for token in tokens:
-        yield from re.findall(r"\$\((.+)\)", token, re.S)
+        yield from (inner or quoted for inner, quoted in re.findall(r"\$\((.+)\)|`([^`]+)`", token, re.S))
 
 
-def gated_calls(command, folder):
-    """Each `gh pr ready` or `gh pr merge` in a shell command, as (selector, slug, folder)."""
-    for tokens in segments(command):
-        for nested in nested_commands(tokens):
-            yield from gated_calls(nested, folder)
-        if tokens[:1] == ["cd"] and len(tokens) > 1:
-            folder = str(Path(folder, os.path.expanduser(tokens[1])))
-        start = next((index for index, token in enumerate(tokens) if Path(token).name == "gh"), None)
-        if start is None:
-            continue
-        slug, plain, flags = None, [], set()
-        rest = iter(tokens[start + 1:])
+class GhCall:
+    """One `gh` command: its plain words, its flags, the repo it names and the folder it runs in."""
+
+    def __init__(self, before, after, folder, slug):
+        self.piped = any(Path(token).name == "xargs" for token in before)
+        self.folder, self.slug, self.words, self.flags, self.tokens = folder, slug, [], set(), after
+        rest = iter(after)
         for token in rest:
             if token in ("-R", "--repo"):
-                slug = next(rest, None)
+                self.slug = next(rest, None)
             elif token.startswith("--repo=") or (token.startswith("-R") and len(token) > 2):
-                slug = token.split("=", 1)[1] if "=" in token else token[2:]
+                self.slug = token.split("=", 1)[1] if "=" in token else token[2:]
             elif token in VALUE_FLAGS:
                 next(rest, None)
             elif token.startswith("-"):
-                flags.add(token)
+                self.flags.add(token)
             elif not re.match(r"\d*[<>]", token):
-                plain.append(token)
-        if plain[:1] == ["pr"] and plain[1:2] in (["ready"], ["merge"]) and not flags & {"--undo", "--disable-auto", "--help", "-h"}:
-            yield (plain[2] if len(plain) > 2 else None, slug, folder)
+                self.words.append(token)
+        self.selector = self.words[2] if len(self.words) > 2 else None
+        url = re.match(r"https://github\.com/([^/]+/[^/]+)/pull/(\d+)", self.selector or "")
+        if url:
+            self.slug, self.selector = url[1], url[2]
+
+    def is_gated(self):
+        return self.words[:1] == ["pr"] and self.words[1:2] in (["ready"], ["merge"]) and not self.flags & {"--undo", "--disable-auto", "--help", "-h"}
+
+    def is_api_merge(self, config):
+        if self.words[:1] != ["api"]:
+            return False
+        if "graphql" in self.words:
+            return any(GRAPHQL_MERGE.search(token) for token in self.tokens)
+        endpoint = next(filter(None, map(API_MERGE.search, self.words)), None)
+        return bool(endpoint) and endpoint[1] in config.repos and any("PUT" in token.upper() for token in self.tokens)
+
+    def is_clear(self):
+        named = f"{self.selector}{self.slug}" if self.slug else f"{self.selector}{self.folder}"
+        return not self.piped and not set("$`") & set(named)
+
+    def find_slug(self):
+        """The repo it acts on, or None when that cannot be told without running it."""
+        if self.slug or not self.is_clear():
+            return None if set("$`") & set(self.slug or "$") else self.slug
+        remote = start("git", "-C", self.folder, "remote", "get-url", "origin")
+        return "/".join(re.split(r"[:/]", re.sub(r"(\.git)?/?$", "", remote))[-2:])
+
+
+class ShellCommand:
+    """Every `gh` call in a shell command, and whether it also changes a pull request."""
+
+    def __init__(self, command, folder):
+        self.calls, self.pushes = [], False
+        self.read(command, folder)
+
+    def read(self, command, folder):
+        slug = None
+        for tokens in segments(command):
+            for nested in nested_commands(tokens):
+                self.read(nested, folder)
+            if tokens[:1] == ["cd"] and len(tokens) > 1:
+                folder = str(Path(folder, os.path.expanduser(tokens[1])))
+            slug = next((token[8:] for token in tokens if token.startswith("GH_REPO=")), slug)
+            names = [Path(token).name for token in tokens]
+            self.pushes |= names[:1] == ["git"] and "push" in tokens
+            if "gh" in names:
+                at = names.index("gh")
+                call = GhCall(tokens[:at], tokens[at + 1:], folder, slug)
+                self.calls.append(call)
+                self.pushes |= call.words[:2] == ["pr", "edit"]
 
 
 def lock(event):
-    command = event.get("tool_input", {}).get("command", "")
-    if "gh" not in command:
-        return None
-    if API_MERGE.search(command) and re.search(r"\bgh\s+api\b", command):
-        return "Use `gh pr ready` or `gh pr merge`, so the owner check runs."
-    if not re.search(r"\b(ready|merge)\b", command):
+    text = event.get("tool_input", {}).get("command", "")
+    if "gh" not in text or not re.search(r"ready|merge", text, re.I):
         return None
     try:
-        calls = list(gated_calls(command, event["cwd"]))
+        command = ShellCommand(text, event["cwd"])
     except ValueError:
-        calls = [("$unreadable", None, event["cwd"])] if re.search(r"\bgh\s+pr\s+(ready|merge)\b", command) else []
-    if not calls:
+        return ALONE if re.search(r"\bgh\b[^\n]*\bpr\s+(ready|merge)\b", text) else None
+    config = Config()
+    if any(call.is_api_merge(config) for call in command.calls):
+        return "Use `gh pr ready` or `gh pr merge`, so the owner check runs."
+    slugs = [(call, call.find_slug()) for call in command.calls if call.is_gated()]
+    gated = [(call, slug) for call, slug in slugs if slug is None or slug in config.repos]
+    if not gated:
         return None
-    if len(calls) > 1 or re.search(r"\bgit\b.*\bpush\b|\bgh\s+pr\s+edit\b", command) or any("$" in f"{call[0]}{call[1]}" for call in calls):
-        return "Run `gh pr ready` or `gh pr merge` in a command of its own, for one PR, with the number and --repo written out."
-    projects = Projects()
-    pull = PullRequest(*calls[0])
-    return blocked_reason(pull, event.get("transcript_path"), projects) if pull.slug in projects.slugs else None
+    call, slug = gated[0]
+    if len(gated) > 1 or command.pushes or slug is None or not call.is_clear():
+        return ALONE
+    if "--auto" in call.flags:
+        return "Merge without --auto once CI is green. Commits pushed while it waits would never be checked."
+    folder = event["cwd"] if call.selector else call.folder
+    return blocked_reason(PullRequest(call.selector, slug, folder), event.get("transcript_path"), config)
 
 
 def run_lock():
@@ -380,15 +429,16 @@ def run_lock():
 
 
 def check_plan(slug, issue):
-    ticket = json.loads(run("gh", "issue", "view", issue, "--repo", slug, "--json", "title,body"))
-    projects, words = Projects(), OwnerWords(session_transcript())
-    sections = [
-        ("What the owner typed in this session. Some may be about other work", words.text()),
-        ("Ticket", f"{ticket['title']}\n{ticket['body']}"),
-        ("Plan", sys.stdin.read()),
-    ]
+    ticket = json.loads(start("gh", "issue", "view", issue, "--repo", slug, "--json", "title,body"))
+    config, words = Config(), OwnerWords(session_transcript())
     with tempfile.TemporaryDirectory(prefix="owner-check-") as temporary:
-        print(report(judge(slug, projects, sections, projects.folder(slug), Path(temporary).resolve())))
+        work = Path(temporary).resolve()
+        sections = [
+            ("What the owner typed in this session. Some may be about other work", fit(words.text(), MAX_WORDS_CHARS, work / "owner-words.txt")),
+            ("Ticket", f"{ticket['title']}\n{ticket['body']}"),
+            ("Plan", sys.stdin.read()),
+        ]
+        print(report(judge(slug, config, sections, config.folder(slug), work)))
 
 
 def main():
@@ -408,5 +458,5 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except CheckError as error:
+    except ScriptError as error:
         sys.exit(f"ERROR {error}")

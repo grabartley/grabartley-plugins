@@ -16,7 +16,7 @@ import owner_check
 
 FAKE_GH = """#!/bin/bash
 case "$1 $2" in
-	"pr view") cat "$FAKE_WORK/pull.json" ;;
+	"pr view") echo "$*" >> "$FAKE_WORK/views"; cat "$FAKE_WORK/pull.json" ;;
 	"issue view") echo '{"title": "Lantern", "body": "TICKET BODY"}' ;;
 	"api repos/me/mod/compare"*) echo "$FAKE_BASE" ;;
 	"api repos/me/mod/contents/pr-7/shot.png?ref=images") echo blob ;;
@@ -88,10 +88,10 @@ class OwnerCheckTest(unittest.TestCase):
         self.git("remote", "add", "origin", self.work / "mod")
         return base
 
-    def set_pull(self, body="PULL BODY", slug="me/mod", commit="change"):
+    def set_pull(self, body="PULL BODY", commit="change"):
         pull = {
             "number": 7,
-            "url": f"https://github.com/{slug}/pull/7",
+            "url": "https://github.com/me/mod/pull/7",
             "title": "feat: lantern",
             "body": body,
             "headRefOid": self.head,
@@ -150,6 +150,14 @@ class OwnerCheckTest(unittest.TestCase):
             self.assertIn(expected, self.prompt())
         self.assertNotIn("AGENT WORDS", self.prompt())
 
+    def test_a_long_session_keeps_its_first_and_last_words_and_the_rest_in_a_file(self):
+        self.owner_types("FIRST WORDS", "2026-01-01T00:00:00Z")
+        self.owner_types("x" * owner_check.MAX_WORDS_CHARS, "2026-01-01T00:01:00Z")
+        self.owner_types("LAST WORDS", "2026-01-01T00:02:00Z")
+        self.lock()
+        for expected in ("FIRST WORDS", "LAST WORDS", "owner-words.txt"):
+            self.assertIn(expected, self.prompt())
+
     def test_images_get_a_look_of_their_own(self):
         self.set_pull(body='<img src="https://github.com/me/mod/blob/images/pr-7/shot.png?raw=true" width="420">')
         self.lock()
@@ -160,6 +168,10 @@ class OwnerCheckTest(unittest.TestCase):
         self.set_pull(body="![shot](https://github.com/me/mod/blob/images/pr-7/gone.png?raw=true)")
         self.assertIn("could not run", self.lock())
         self.assertEqual(0, self.runs())
+
+    def test_an_image_uploaded_on_the_page_is_refused(self):
+        self.set_pull(body="![shot](https://github.com/user-attachments/assets/1)")
+        self.assertIn("Link them from a repo", self.lock())
 
     def test_judging_leaves_the_clone_on_its_branch(self):
         self.lock()
@@ -207,31 +219,58 @@ class OwnerCheckTest(unittest.TestCase):
                 self.assertIn("AI attribution", self.lock())
         self.assertEqual(0, self.runs())
 
-    def test_a_repo_outside_the_config_file_is_left_alone(self):
-        self.set_pull(slug="someone/else")
+    def test_a_description_that_only_talks_about_attribution_is_judged(self):
+        self.set_pull(body="Refuses a commit that ends with `Co-Authored-By: Claude`.")
         self.assertIsNone(self.lock())
+
+    def test_a_repo_outside_the_config_file_is_left_alone(self):
+        commands = (
+            "gh pr merge 7 --repo someone/else",
+            "git push && gh pr ready 7 -R someone/else",
+            "gh pr merge https://github.com/someone/else/pull/7",
+            "gh api -X PUT repos/someone/else/pulls/7/merge",
+        )
+        for command in commands:
+            with self.subTest(command):
+                self.assertIsNone(self.lock(command))
+        self.assertEqual(0, self.runs())
+
+    def test_the_repo_comes_from_the_folder_when_the_command_names_none(self):
+        self.git("remote", "set-url", "origin", "git@github.com:someone/else.git")
+        self.assertIsNone(self.lock("gh pr merge 7"))
         self.assertEqual(0, self.runs())
 
     def test_every_way_of_writing_the_command_is_judged(self):
         commands = (
-            "gh pr merge",
             "git status && gh pr merge 7 -R me/mod --squash",
-            "echo start\ngh pr ready 7 | tail -1",
-            "bash -c 'gh pr merge 7'",
-            'echo "$(gh pr merge 7)"',
-            "GH_TOKEN=x /usr/local/bin/gh pr merge 7 -b 'done'",
+            "echo start\ngh pr ready 7 -R me/mod | tail -1",
+            "bash -e -c 'gh pr merge 7 -R me/mod'",
+            "bash <<'EOF'\ngh pr merge 7 -R me/mod\nEOF",
+            'echo "$(gh pr merge 7 -R me/mod)"',
+            "out=`gh pr merge 7 -R me/mod`",
+            "# don't squash\ngh pr merge 7 -R me/mod\n# it's done",
+            "gh pr merge 7 -R me/mod # don't squash",
+            "GH_REPO=me/mod gh pr merge 7",
+            'cd "$SOMEWHERE" && gh pr merge 7 --repo me/mod',
+            "gh pr merge 7 -R me/mod --subject 'fix: git push hook'",
+            "GH_TOKEN=x /usr/local/bin/gh pr merge https://github.com/me/mod/pull/7 -b 'done'",
         )
         self.gpt_says(verdict(BLOCKER))
         for command in commands:
             with self.subTest(command):
                 self.assertIn("Far too big.", self.lock(command))
+        self.assertIn("--repo me/mod", (self.work / "views").read_text().splitlines()[-1])
 
     def test_other_commands_are_left_alone(self):
         commands = (
             "ls",
-            "gh pr ready 7 --undo",
+            "gh pr ready 7 --undo -R me/mod",
             "gh pr view 7",
+            "# gh pr ready 7 comes later\nls",
             "git commit -m 'docs: how gh pr merge works'",
+            "git commit -m 'docs: gh api -X PUT repos/me/mod/pulls/7/merge is refused'",
+            "grep -rn 'gh api.*mergePullRequest' .",
+            "gh api repos/me/mod/pulls/7/merge",
             "cat <<'EOF' > note\ngh pr merge 7\nEOF",
         )
         for command in commands:
@@ -241,16 +280,25 @@ class OwnerCheckTest(unittest.TestCase):
 
     def test_commands_that_could_dodge_the_check_are_refused(self):
         commands = (
-            "for n in 7 8; do gh pr merge $n; done",
-            "gh pr merge 7; gh pr merge 8",
-            "git push && gh pr merge 7",
+            "for n in 7 8; do gh pr merge $n -R me/mod; done",
+            "gh pr merge 7 -R me/mod; gh pr merge 8 -R me/mod",
+            "git push && gh pr merge 7 -R me/mod",
+            "echo 7 | xargs gh pr merge -R me/mod",
+            'gh pr merge 7 -R "$REPO"',
+            'cd "$SOMEWHERE" && gh pr merge 7',
             "gh pr merge 7 --subject 'unclosed",
+            "gh pr merge 7 -R me/mod --auto",
             "gh api -X PUT repos/me/mod/pulls/7/merge",
+            "gh api graphql -f query='mutation { mergePullRequest(input: {}) { clientMutationId } }'",
         )
         for command in commands:
             with self.subTest(command):
                 self.assertIsNotNone(self.lock(command))
         self.assertEqual(0, self.runs())
+
+    def test_a_check_that_runs_out_of_time_is_refused(self):
+        with mock.patch.object(owner_check, "CHECK_SECONDS", -1000):
+            self.assertIn("took too long", self.lock())
 
     def test_a_plan_is_judged_against_its_ticket(self):
         self.gpt_says(verdict(BLOCKER))
