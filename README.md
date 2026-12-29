@@ -68,7 +68,7 @@ A second AI, from a different company, judges work the way the owner would. [`de
 - `build` sends it the plan before any code is written.
 - A hook refuses `gh pr ready` and `gh pr merge` until the pull request passes, in every repo the config file lists. An unchanged pull request is not judged twice. After two fails it stays refused until the owner types something in the session, or merges it on GitHub. It sees shell commands only, so a merge or auto-merge set through an app or another tool is not checked.
 
-It runs GPT through the [Codex CLI](https://github.com/openai/codex), signed in with a ChatGPT plan, and falls back to Claude Opus through the `claude` command, which needs its own sign-in (`claude auth login`), apart from the desktop app's. With neither, the pull request is refused. It sends the judge the diff, the ticket, the screenshots the description links from a GitHub repo, `~/.claude/CLAUDE.md` and what the owner typed in the session. Verdicts are kept in `~/.grabartley-plugins/owner-checks`.
+It runs GPT through the [Codex CLI](https://github.com/openai/codex), signed in with a ChatGPT plan. When GPT cannot run, the pull request is refused. It sends GPT the diff, the ticket, the screenshots the description links from a GitHub repo, `~/.claude/CLAUDE.md` and what the owner typed in the session. Verdicts are kept in `~/.grabartley-plugins/owner-checks`.
 
 ## Scheduled autobuild
 

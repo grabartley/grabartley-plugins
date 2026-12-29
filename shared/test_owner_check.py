@@ -16,7 +16,7 @@ import owner_check
 
 FAKE_GH = """#!/bin/bash
 case "$1 $2" in
-	"pr view") echo "$*" >> "$FAKE_WORK/views"; cat "$FAKE_WORK/pull.json" ;;
+	"pr view") cat "$FAKE_WORK/pull.json" ;;
 	"issue view") echo '{"title": "Lantern", "body": "TICKET BODY"}' ;;
 	"api repos/me/mod/compare"*) echo "$FAKE_BASE" ;;
 	"api repos/me/mod/contents/pr-7/shot.png?ref=images") echo blob ;;
@@ -25,16 +25,14 @@ case "$1 $2" in
 esac
 """
 FAKE_JUDGE = """#!/bin/bash
-name=$(basename "$0")
-echo "$*" >> "$FAKE_WORK/$name.args"
-cat > "$FAKE_WORK/$name.prompt"
-echo run >> "$FAKE_WORK/$name.runs"
-[[ -f "$FAKE_WORK/$name.json" ]] || { echo "usage limit" >&2; exit 1; }
+echo "$*" >> "$FAKE_WORK/codex.args"
+cat > "$FAKE_WORK/codex.prompt"
+echo run >> "$FAKE_WORK/codex.runs"
+[[ -f "$FAKE_WORK/codex.json" ]] || { echo "usage limit" >&2; exit 1; }
 while [[ $# -gt 0 ]]; do
-	[[ "$1" == "-o" ]] && { cp "$FAKE_WORK/$name.json" "$2"; exit; }
+	[[ "$1" == "-o" ]] && { cp "$FAKE_WORK/codex.json" "$2"; exit; }
 	shift
 done
-cat "$FAKE_WORK/$name.json"
 """
 BLOCKER = {"question": "simplest_answer", "problem": "Far too big.", "proof": "a.txt", "instead": "Delete it."}
 
@@ -49,7 +47,7 @@ class OwnerCheckTest(unittest.TestCase):
         work = tempfile.TemporaryDirectory()
         self.addCleanup(work.cleanup)
         self.work = Path(work.name).resolve()
-        for name, script in (("gh", FAKE_GH), ("codex", FAKE_JUDGE), ("claude", FAKE_JUDGE)):
+        for name, script in (("gh", FAKE_GH), ("codex", FAKE_JUDGE)):
             path = self.work / "bin" / name
             path.parent.mkdir(exist_ok=True)
             path.write_text(script)
@@ -112,8 +110,8 @@ class OwnerCheckTest(unittest.TestCase):
         with open(self.transcript, "a") as transcript:
             transcript.write(json.dumps(entry, separators=(",", ":")) + "\n")
 
-    def runs(self, name="codex"):
-        path = self.work / f"{name}.runs"
+    def runs(self):
+        path = self.work / "codex.runs"
         return len(path.read_text().splitlines()) if path.exists() else 0
 
     def prompt(self):
@@ -210,15 +208,9 @@ class OwnerCheckTest(unittest.TestCase):
         self.owner_types("Try again", "2999-01-01T00:00:00Z")
         self.assertIsNone(self.lock())
 
-    def test_opus_judges_when_gpt_is_down(self):
-        self.gpt_is_down()
-        (self.work / "claude.json").write_text(json.dumps({"structured_output": verdict(BLOCKER)}))
-        self.assertIn("judged by Opus", self.lock())
-
-    def test_no_judge_means_no_merge(self):
+    def test_no_verdict_means_no_merge(self):
         self.gpt_is_down()
         self.assertIn("could not run", self.lock())
-        self.assertEqual(1, self.runs("claude"))
 
     def test_ai_marks_are_refused_without_a_judge(self):
         for fields in ({"body": "https://claude.ai/code/session_1"}, {"commit": "Co-Authored-By: Claude <a@b.c>"}):
@@ -232,88 +224,66 @@ class OwnerCheckTest(unittest.TestCase):
         self.assertIsNone(self.lock())
 
     def test_a_repo_outside_the_config_file_is_left_alone(self):
-        commands = (
-            "gh pr merge 7 --repo someone/else",
-            "git push && gh pr ready 7 -R someone/else",
-            "gh pr merge https://github.com/someone/else/pull/7",
-            "gh api -X PUT repos/someone/else/pulls/7/merge",
-        )
-        for command in commands:
-            with self.subTest(command):
-                self.assertIsNone(self.lock(command))
+        self.assertIsNone(self.lock("gh pr merge 7 --repo someone/else"))
         self.assertEqual(0, self.runs())
 
-    def test_the_repo_comes_from_the_folder_when_the_command_names_none(self):
-        self.git("remote", "set-url", "origin", "git@github.com:someone/else.git")
-        self.assertIsNone(self.lock("gh pr merge 7"))
-        self.assertEqual(0, self.runs())
-
-    def test_every_way_of_writing_the_command_is_judged(self):
+    def test_a_merge_written_any_other_way_is_refused_with_the_form_to_use(self):
         commands = (
-            "git status && gh pr merge 7 -R me/mod --squash",
-            "echo start\ngh pr ready 7 -R me/mod | tail -1",
-            "bash -e -c 'gh pr merge 7 -R me/mod'",
-            "bash <<'EOF'\ngh pr merge 7 -R me/mod\nEOF",
-            'echo "$(gh pr merge 7 -R me/mod)"',
-            "out=`gh pr merge 7 -R me/mod`",
-            "# don't squash\ngh pr merge 7 -R me/mod\n# it's done",
-            "gh pr merge 7 -R me/mod # don't squash",
+            "gh pr merge",
+            "gh pr merge 7",
+            "git push && gh pr merge 7 --repo me/mod",
+            "gh pr merge 7 --repo me/mod; gh pr merge 8 --repo me/mod",
+            "gh pr merge $n --repo me/mod",
+            "# don't squash\ngh pr merge 7 --repo me/mod",
+            "bash -c 'gh pr merge 7 --repo me/mod'",
+            "echo 7 | xargs gh pr merge --repo me/mod",
             "GH_REPO=me/mod gh pr merge 7",
-            'cd "$SOMEWHERE" && gh pr merge 7 --repo me/mod',
-            "gh pr merge 7 -R me/mod --subject 'fix: git push hook'",
-            "GH_TOKEN=x /usr/local/bin/gh pr merge https://github.com/me/mod/pull/7 -b 'done'",
-        )
-        self.gpt_says(verdict(BLOCKER))
-        for command in commands:
-            with self.subTest(command):
-                self.assertIn("Far too big.", self.lock(command))
-        self.assertIn("--repo me/mod", (self.work / "views").read_text().splitlines()[-1])
-
-    def test_other_commands_are_left_alone(self):
-        commands = (
-            "ls",
-            "gh pr ready 7 --undo -R me/mod",
-            "gh pr view 7",
-            "# gh pr ready 7 comes later\nls",
-            "git commit -m 'docs: how gh pr merge works'",
-            "git commit -m 'docs: gh api -X PUT repos/me/mod/pulls/7/merge is refused'",
-            "grep -rn 'gh api.*mergePullRequest' .",
-            "gh api repos/me/mod/pulls/7/merge",
-            "cat <<'EOF' > note\ngh pr merge 7\nEOF",
-        )
-        for command in commands:
-            with self.subTest(command):
-                self.assertIsNone(self.lock(command))
-        self.assertEqual(0, self.runs())
-
-    def test_commands_that_could_dodge_the_check_are_refused(self):
-        commands = (
-            "for n in 7 8; do gh pr merge $n -R me/mod; done",
-            "gh pr merge 7 -R me/mod; gh pr merge 8 -R me/mod",
-            "git push && gh pr merge 7 -R me/mod",
-            "echo 7 | xargs gh pr merge -R me/mod",
-            'gh pr merge 7 -R "$REPO"',
-            'cd "$SOMEWHERE" && gh pr merge 7',
-            "gh pr merge 7 --subject 'unclosed",
-            "gh pr merge 7 -R me/mod --auto",
+            "out=$(gh pr merge 7 --repo me/mod)",
             "gh api -X PUT repos/me/mod/pulls/7/merge",
             "gh api graphql -f query='mutation { mergePullRequest(input: {}) { clientMutationId } }'",
         )
         for command in commands:
             with self.subTest(command):
-                self.assertIsNotNone(self.lock(command))
+                self.assertIn("Run it alone", self.lock(command))
+        self.assertEqual(0, self.runs())
+
+    def test_merging_later_is_refused(self):
+        self.assertIn("without --auto", self.lock("gh pr merge 7 --repo me/mod --auto"))
+
+    def test_other_commands_are_left_alone(self):
+        commands = (
+            "ls",
+            "gh pr view 7",
+            "gh pr ready 7 --repo me/mod --undo",
+            "gh api repos/me/mod/pulls/7/merge",
+            "git commit -m 'docs: how gh pr merge works'",
+            "grep -rn 'gh pr ready' .",
+        )
+        for command in commands:
+            with self.subTest(command):
+                self.assertIsNone(self.lock(command))
         self.assertEqual(0, self.runs())
 
     def test_a_check_that_runs_out_of_time_is_refused(self):
         with mock.patch.object(owner_check, "CHECK_SECONDS", -1000):
             self.assertIn("took too long", self.lock())
 
+    def test_a_plan_is_judged_with_what_the_owner_typed_in_this_session(self):
+        self.owner_types("OWNER WORDS", "2026-01-01T00:00:00Z")
+        project = self.work / ".claude/projects/mod"
+        project.mkdir(parents=True)
+        self.transcript.rename(project / "session-1.jsonl")
+        env = {"HOME": str(self.work), "CLAUDE_CODE_SESSION_ID": "session-1"}
+        with mock.patch.dict(os.environ, env), mock.patch("sys.stdin", io.StringIO("THE PLAN")), contextlib.redirect_stdout(io.StringIO()):
+            owner_check.check_plan("me/mod", "3")
+        self.assertIn("OWNER WORDS", self.prompt())
+
     def test_a_plan_is_judged_against_its_ticket(self):
         self.gpt_says(verdict(BLOCKER))
         output = io.StringIO()
         with mock.patch("sys.stdin", io.StringIO("THE PLAN")), contextlib.redirect_stdout(output):
             owner_check.check_plan("me/mod", "3")
-        self.assertIn("Owner check: FAIL (judged by GPT)", output.getvalue())
+        self.assertIn("Owner check: FAIL", output.getvalue())
         self.assertIn("Delete it.", output.getvalue())
         for expected in ("THE PLAN", "TICKET BODY"):
             self.assertIn(expected, self.prompt())

@@ -27,7 +27,7 @@
 					{
 						"type": "command",
 						"command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/owner_check.py\" lock",
-						"timeout": 480,
+						"timeout": 360,
 						"onFailure": "block"
 					}
 				]
