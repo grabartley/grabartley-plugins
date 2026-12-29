@@ -190,6 +190,14 @@ class OwnerCheckTest(unittest.TestCase):
         self.gpt_says({**verdict(BLOCKER), "verdict": "pass"})
         self.assertIn("Far too big.", self.lock())
 
+    def test_the_judge_is_told_what_it_said_last_time(self):
+        self.gpt_says(verdict(BLOCKER))
+        self.lock()
+        self.assertNotIn("Far too big.", self.prompt())
+        self.set_pull(body="SECOND TRY")
+        self.lock()
+        self.assertIn("Far too big.", self.prompt())
+
     def test_two_failures_stop_the_work_until_the_owner_speaks(self):
         self.gpt_says(verdict(BLOCKER))
         self.lock()

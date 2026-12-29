@@ -224,7 +224,7 @@ class PullRequest:
         return saved
 
 
-def judge_pull_request(pull, words, config):
+def judge_pull_request(pull, words, config, earlier=""):
     clone = config.folder(pull.slug)
     if not clone.is_dir():
         raise ScriptError(f"{clone} is not cloned")
@@ -236,6 +236,7 @@ def judge_pull_request(pull, words, config):
         sections = [
             ("What the owner typed in this session. Some may be about other work", fit(words.text(), MAX_WORDS_CHARS, work / "owner-words.txt")),
             ("Ticket", pull.tickets()),
+            ("What the last check of this pull request said", earlier or "This is the first check."),
             ("The author's description", f"{pull.data['title']}\n{pull.data['body']}"),
             ("Diff", fit(diff, MAX_DIFF_CHARS, work / "change.diff")),
         ]
@@ -272,7 +273,7 @@ def blocked_reason(pull, transcript, config):
         return None
     fails = record.fails_since(words.last_time())
     if len(fails) < MAX_FAILS and not (fails and record.data["state"] == pull.state()):
-        record.save(pull.state(), judge_pull_request(pull, words, config))
+        record.save(pull.state(), judge_pull_request(pull, words, config, record.data["report"]))
         if record.data["passed"]:
             return None
         fails = record.fails_since(words.last_time())
