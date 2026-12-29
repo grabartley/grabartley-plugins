@@ -4,7 +4,11 @@
 
 Build and ship the most important Ready issue in the repo your prompt names, end to end, with no human in the loop. Do one issue per run, or two only when they are so closely tied that doing them apart would conflict (for example the art and the build for one feature).
 
-There is no one to ask. Never stop to ask a question and never wait for an answer, in the last message too: no question, offer or choice for the user, even where the app or a tool invites one. A run that ends on a question waits forever and blocks the ones after it. Decide using the issue, the repo's docs (its product requirements document first, if it has one), the code, tests, screenshots and measurements, and say what you decided in your final summary. The run is finished only when every PR you opened is admin squash merged, its issues are closed and set to Done, and your worktree and branches are gone. Never leave a PR open, a draft, or an issue in QA testing. The one exception is a **refused step**.
+There is no one to ask. Never stop to ask a question and never wait for an answer, in the last message too: no question, offer or choice for the user, even where the app or a tool invites one. A run that ends on a question waits forever and blocks the ones after it. Decide using the issue, the repo's docs (its product requirements document first, if it has one), the code, tests, screenshots and measurements, and say what you decided in your final summary. The run is finished only when every PR you opened is admin squash merged, its issues are closed and set to Done, and your worktree and branches are gone. Never leave a PR open, a draft, or an issue in QA testing. The only exceptions are a **refused step** and **work the owner check failed twice**.
+
+**Work the owner check failed twice.** Leave its PR a draft, give the reason in one line in the summary, remove its worktree, and **set its issue aside**. Do not look for a way round it. Then carry on with step 5.
+
+**Setting an issue aside** hands it to the owner: run `gh label create "needs decision" --repo <slug> --force`, add that label to the issue, and move it to `Backlog`. Do the same when the owner check rejects the plan twice or finds the work not worth doing, then pick another issue. No run picks up an issue with that label. Only the owner takes it off.
 
 **Refused steps.** If a permission check refuses a step, never work around it and never ask for approval. Finish everything that does not depend on it, keep the worktree, branch and PR, do step 5, release the lock, and say in the summary which step was refused and the reason given. The next run picks it up as stopped work and tries the step once. If it is refused again, leave that work as it is and pick an issue that does not depend on it or conflict with it.
 
@@ -45,7 +49,7 @@ Run `autobuild build <slug>` to claim one of the build places all repos share. I
 
 Work from `<folder>`. Read `~/.claude/CLAUDE.md`, the repo's `CLAUDE.md`, and every `READ` file, where they exist, and follow them. Board settings are in the config file the `config` skill describes.
 
-Drop epics (issues with sub-issues), issues that depend on an open issue (check each with `gh issue view`), and issues that already have an open PR or branch from another session (`gh pr list --search "<number>"`).
+Drop issues labelled `needs decision`, epics (issues with sub-issues), issues that depend on an open issue (check each with `gh issue view`), and issues that already have an open PR or branch from another session (`gh pr list --search "<number>"`).
 
 Pick in this order: an issue that unblocks the most other open issues; then a bug or broken user experience; then a refactor that must land before planned features; then the earliest in board order. If nothing is left to pick, do step 5, and if that adds nothing you may pick, release the lock and reply only "No Ready work."
 
@@ -58,13 +62,14 @@ Run the `build` skill for the issue, with these overrides:
 - Right after making any worktree, in this repo or another, run `autobuild own <worktree> <issue>`, with commas between the numbers if it is for more than one issue. Each number is the one in that worktree's repo.
 - Do the full review gate and strip-comments, and prove the change yourself in the real product. You are the QA.
 - Wait for CI with `gh pr checks <n> --watch`, and fix failures on the same branch.
+- When you know of a shortcut, a gap or a weak spot in the work, fix it before merging. Writing it down is not fixing it.
 - Merge when the review gate has no blockers, your QA passed with evidence on the PR for anything a user sees or hears, and CI is green: `gh pr merge <n> --repo <slug> --squash --admin --delete-branch`
 - A judgement call is yours to make. Settle it with screenshots, tests, measurements, the issue and the product requirements, then merge.
 - Stop or kill only processes running from your worktree, by exact PID, after confirming their working directory.
 
 If something will not work after three real attempts, stop retrying the same thing. Read the library or engine source, the documented contract, or a failing test for the ground truth, then try a different approach, and keep going until it works.
 
-Follow-up issues are an absolute last resort, never the norm. Filing one because the work is hard, slow or tedious is not allowed: the hard part is the job. Only two cases allow one: (1) a genuine hard blocker that remains after you have tried every possible approach, with the ground truth that proves it cannot be solved in this run, or (2) a real, verified problem you found that cannot be fixed within the current work. In either case: merge every finished part that passes the gates, file the rest with the `create-issue` skill (what is left, every approach you tried, and the evidence that it is blocked), set the original issue's status to match, and close any PR that cannot merge, deleting its branch. Never leave anything open.
+Follow-up issues are an absolute last resort, never the norm. Filing one because the work is hard, slow or tedious is not allowed: the hard part is the job. Only two cases allow one: (1) a genuine hard blocker that remains after you have tried every possible approach, with the ground truth that proves it cannot be solved in this run, or (2) a real, verified problem you found that cannot be fixed within the current work. In either case: merge every finished part that passes the gates, file the rest with the `create-issue` skill (what is left, every approach you tried, and the evidence that it is blocked), set the original issue's status to match, and close any PR that cannot merge, deleting its branch. Leave nothing open except work the owner check failed twice.
 
 ## 4. Close out
 
@@ -73,7 +78,7 @@ Follow-up issues are an absolute last resort, never the norm. Filing one because
 
 ## 5. Refresh the board
 
-Every run that gets the lock, whether or not anything merged: move Backlog issues to Ready when all their dependencies are closed. With `issueFlow.artLabels` on, only non-art dependencies count, and `[Art]` issues with no unmet dependencies move to Ready too. Create no other issues and start no new work.
+Every run that gets the lock, whether or not anything merged: move Backlog issues to Ready when all their dependencies are closed, unless they are labelled `needs decision`. With `issueFlow.artLabels` on, only non-art dependencies count, and `[Art]` issues with no unmet dependencies move to Ready too. Create no other issues and start no new work.
 
 ## 6. Finish
 

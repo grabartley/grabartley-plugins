@@ -6,11 +6,12 @@ import fcntl
 import json
 import os
 import re
-import subprocess
 import sys
 import time
 from contextlib import contextmanager
 from pathlib import Path
+
+from plugin_tools import Config, ScriptError, config_path, run
 
 STALE_SECONDS = 8 * 60 * 60
 DEFAULT_MAX_BUILDS = 3
@@ -19,50 +20,30 @@ OWNER_FILE = "autobuild-run"
 MINECRAFT_FILE = Path(__file__).resolve().parents[2] / "minecraft-modding" / "autobuild.md"
 
 
-class AutobuildError(Exception):
-    pass
-
-
-def run(*command):
-    result = subprocess.run(command, capture_output=True, text=True)
-    if result.returncode != 0:
-        raise AutobuildError(f"{' '.join(command[:4])} failed: {result.stderr.strip()}")
-    return result.stdout.strip()
-
-
-def config_path():
-    default = Path.home() / ".grabartley-plugins" / "config.json"
-    return Path(os.environ.get("GRABARTLEY_PLUGINS_CONFIG") or default).expanduser()
-
-
 def session_id():
     session = os.environ.get("CLAUDE_CODE_HOST_SESSION_ID")
     if not session:
-        raise AutobuildError("CLAUDE_CODE_HOST_SESSION_ID is not set")
+        raise ScriptError("CLAUDE_CODE_HOST_SESSION_ID is not set")
     return session
 
 
 class Repo:
     def __init__(self, slug):
-        try:
-            self.config = json.loads(config_path().read_text())
-        except (OSError, ValueError) as error:
-            raise AutobuildError(f"cannot read {config_path()}: {error}")
+        config = Config()
         self.slug = slug
-        self.settings = self.config.get("repos", {}).get(slug)
+        self.settings = config.repos.get(slug)
         if self.settings is None:
-            raise AutobuildError(f"{slug} is not in {config_path()}")
+            raise ScriptError(f"{slug} is not in {config_path()}")
         if not self.settings.get("board"):
-            raise AutobuildError(f"{slug} has no board in {config_path()}")
+            raise ScriptError(f"{slug} has no board in {config_path()}")
         self.autobuild = self.settings.get("autobuild", {})
-        dev_dir = self.config.get("github", {}).get("devDir", "~/dev")
-        self.folder = Path(dev_dir).expanduser() / slug.split("/")[1]
+        self.defaults = config.data.get("defaults", {}).get("autobuild", {})
+        self.folder = config.folder(slug)
         if not (self.folder / ".git").is_dir():
-            raise AutobuildError(f"{self.folder} is not a main checkout")
+            raise ScriptError(f"{self.folder} is not a main checkout")
 
     def max_builds(self):
-        defaults = self.config.get("defaults", {}).get("autobuild", {})
-        return defaults.get("maxBuilds", DEFAULT_MAX_BUILDS)
+        return self.defaults.get("maxBuilds", DEFAULT_MAX_BUILDS)
 
 
 @contextmanager
@@ -74,7 +55,7 @@ def held_runs():
         try:
             runs = json.loads(path.read_text()) if path.exists() else {}
         except ValueError as error:
-            raise AutobuildError(f"cannot read {path}: {error}")
+            raise ScriptError(f"cannot read {path}: {error}")
         yield runs
         saved = path.with_suffix(".tmp")
         saved.write_text(json.dumps(runs, indent=2))
@@ -120,7 +101,7 @@ def build(repo, dead):
     with held_runs() as runs:
         entry = runs.get(repo.slug)
         if not entry or entry["session"] != session:
-            raise AutobuildError(f"this run does not hold the lock for {repo.slug}")
+            raise ScriptError(f"this run does not hold the lock for {repo.slug}")
         others = [other for slug, other in runs.items() if slug != repo.slug and other["building"] and is_held(other, dead)]
         entry["building"] = len(others) < repo.max_builds()
         if entry["building"]:
@@ -154,10 +135,10 @@ def stopped_work(repo):
 
 def own(worktree, issues):
     if not re.fullmatch(r"\d+(,\d+)*", issues):
-        raise AutobuildError(f"{issues} is not an issue number, or several with commas between them")
+        raise ScriptError(f"{issues} is not an issue number, or several with commas between them")
     git_dir = Path(run("git", "-C", worktree, "rev-parse", "--absolute-git-dir"))
     if git_dir.parent.name != "worktrees":
-        raise AutobuildError(f"{worktree} is not a worktree")
+        raise ScriptError(f"{worktree} is not a worktree")
     (git_dir / OWNER_FILE).write_text(f"{session_id()} {issues}\n")
     print("OWNED")
 
@@ -167,7 +148,7 @@ def print_ready(repo, login):
     command = ("gh", "project", "item-list", str(board["number"]), "--owner", board["owner"])
     items = json.loads(run(*command, "--format", "json", "--limit", str(BOARD_LIMIT)))
     if items["totalCount"] > len(items["items"]):
-        raise AutobuildError(f"the board has more than {BOARD_LIMIT} items, so some would be missed")
+        raise ScriptError(f"the board has more than {BOARD_LIMIT} items, so some would be missed")
     allowed = {login, *repo.autobuild.get("artists", [])}
     for item in items["items"]:
         content = item["content"]
@@ -209,5 +190,5 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except AutobuildError as error:
+    except ScriptError as error:
         sys.exit(f"ERROR {error}")

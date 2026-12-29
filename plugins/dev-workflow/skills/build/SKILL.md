@@ -49,15 +49,22 @@ Read per the `config` skill. `<slug>` is the current repo and `<main>` its defau
 	- Extract acceptance criteria, constraints, and references.
 4. If no issue is provided, run the `create-issue` skill to create one before coding. Use the created issue as the tracking artifact for all subsequent status moves.
 5. Run the duplicate work check in Critical Rule 3. Stop and report if the issue is already being worked on.
-6. Assign the issue to the developer who called build and confirm the assignment landed.
-7. Verify the assignment, then move the issue to `In progress`.
-8. Implement the feature.
-9. Invoke the `pr` skill for its local checks, commit, push, and draft PR creation. The local checks cover only the tests the change touches; CI runs the full suite.
-10. Run the review gate below: review, fix, then automated QA, then mark the PR ready for review.
-11. Wait on CI per the `ciGreenBeforeQa` setting and report status.
-12. Verify the assignment, then move the issue to `QA testing` when CI is satisfied and the PR is ready for human verification.
-13. Provide a detailed manual QA checklist that the developer can run step by step.
-14. Once the PR is merged, verify the assignment, move the issue to `Done`, and delete the worktree and its local branch. Then check that the CI run on `<main>` for the merge commit completes green, per Critical Rule 16.
+6. Work out the plan, then have it checked before claiming the issue. Skip the check only for a one-line fix with one obvious answer:
+	```bash
+	python3 "${CLAUDE_PLUGIN_ROOT}/scripts/owner_check.py" plan <slug> <issue> <<'PLAN'
+	<what you will change, where, and why it is the simplest proper answer>
+	PLAN
+	```
+	It takes about a minute. On a fail, fix the plan itself, never just its wording, and check it again. If it fails twice, or the work is not worth doing, remove the worktree and its branch, leave the issue where it is, and report why.
+7. Assign the issue to the developer who called build and confirm the assignment landed.
+8. Verify the assignment, then move the issue to `In progress`.
+9. Implement the feature.
+10. Invoke the `pr` skill for its local checks, commit, push, and draft PR creation. The local checks cover only the tests the change touches; CI runs the full suite.
+11. Run the review gate below: review, fix, then automated QA, then mark the PR ready for review.
+12. Wait on CI per the `ciGreenBeforeQa` setting and report status.
+13. Verify the assignment, then move the issue to `QA testing` when CI is satisfied and the PR is ready for human verification.
+14. Provide a detailed manual QA checklist that the developer can run step by step.
+15. Once the PR is merged, verify the assignment, move the issue to `Done`, and delete the worktree and its local branch. Then check that the CI run on `<main>` for the merge commit completes green, per Critical Rule 16.
 
 ## Review Gate
 
@@ -70,7 +77,9 @@ Runs between opening the draft PR and marking it ready for review. Every step, i
 5. **Re-run the gate** when the fixes changed design or behaviour. Stop once a review returns no blockers.
 6. **Remove the comments the standards do not allow.** Where comments are allowed for a real gotcha, delete by hand only the ones this branch added that fall short of that. Where the standards ban comments outright, run the `strip-comments` skill over the files this branch touched, not the whole repo: the point here is that the implementation left no comments behind, and a repo-wide pass would bury the change under an unrelated rewrite. Follow that skill's verification step rather than trusting the strip, then re-run the local checks from the `pr` skill and push. On a repo that already carries no comments this is a no-op and costs one command.
 7. **Then run automated QA**, for example `scripted-qa` from the `minecraft-modding` plugin for a visible surface. Running it earlier means capturing evidence for code that is about to change, and stripping comments is a change. `scripted-qa` is the one that belongs in a build: it proves this change with evidence the PR can carry. `playtest` answers a different question and is not a substitute for it, so run that separately when a release or an exploratory pass is what was asked for, and report its findings as issues rather than as PR evidence.
-8. **Mark the PR ready**: `gh pr ready <number> --repo <slug>`.
+8. **Mark the PR ready**: `gh pr ready <number> --repo <slug>`, alone and written exactly like that. A hook runs the owner check first, and does the same for `gh pr merge`. It takes about a minute, and nothing when it has already passed the same commit and description. It judges whether the work makes sense and looks right, never the code quality that step 1 covers.
+	- When it refuses, fix the real problem it names, then try again.
+	- After two refusals, stop. Leave the PR a draft and tell the developer why in one line. Never look for a way round it.
 
 ## Board Status Policy
 
@@ -94,7 +103,7 @@ Runs between opening the draft PR and marking it ready for review. Every step, i
 - `worktree`, required first step for isolated branch setup
 - `create-issue`, used when build work starts without an existing GitHub issue
 - `pr`, required for commit, push, and draft PR creation during build flow
-- `pr-local-review`, the mandatory review gate, run in an Opus subagent against the draft PR
+- `pr-local-review`, the mandatory code review, run in an Opus subagent against the draft PR
 - `strip-comments`, run in the review gate where the standards ban comments
 - `config`, for how repo settings are resolved
 - Domain plugins layer on top: `minecraft-modding` adds `gametest`, `scripted-qa`, `playtest`, `run-game-client`; `runelite-dev` adds its client runner and release flow
