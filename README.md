@@ -61,6 +61,12 @@ The folder a session starts in decides which files it gets. A session that start
 
 These files are the only copy of the rules. A repo keeps only the rules unique to it. All three hooks link to `shared/inject-standards.sh`, and `shared/test-inject-standards.sh` checks them and the size limit.
 
+## Reminders
+
+Rules read once at the start of a session fade as it grows. After every round of tool calls, a `dev-workflow` hook adds one short reminder to the context, picked by what was just done: changing code, looking at a picture, running tests, handing over work and so on. It is a plain script that calls no model, and it runs in every session and subagent, in any folder.
+
+[`dev-workflow/reminders.json`](plugins/dev-workflow/reminders.json) holds them in order of importance. Each `when` is a regular expression checked against the tool name followed by its command or file path, and the first reminder that matches any call in the round is used. To change what sessions are told, edit its `say`. Keep each one to a few short sentences, because it is repeated all through the session. `shared/test-remind.sh` checks which reminder each kind of call gets.
+
 ## Scheduled autobuild
 
 [`dev-workflow/autobuild.md`](plugins/dev-workflow/autobuild.md) tells a scheduled task how to pick the most important Ready issue in a repo, build it, merge it and tidy up. It is a plain file, not a skill, so other sessions never pick it over `build`. [`minecraft-modding/autobuild.md`](plugins/minecraft-modding/autobuild.md) adds the rules for mods.
