@@ -34,6 +34,10 @@ while [[ $# -gt 0 ]]; do
 	shift
 done
 """
+FAKE_SONNET = """#!/bin/bash
+cat > /dev/null
+cat "$FAKE_WORK/sonnet.json"
+"""
 BLOCKER = {"question": "simplest_answer", "problem": "Far too big.", "proof": "a.txt", "instead": "Delete it."}
 
 
@@ -47,7 +51,7 @@ class OwnerCheckTest(unittest.TestCase):
         work = tempfile.TemporaryDirectory()
         self.addCleanup(work.cleanup)
         self.work = Path(work.name).resolve()
-        for name, script in (("gh", FAKE_GH), ("codex", FAKE_JUDGE)):
+        for name, script in (("gh", FAKE_GH), ("codex", FAKE_JUDGE), ("claude", FAKE_SONNET)):
             path = self.work / "bin" / name
             path.parent.mkdir(exist_ok=True)
             path.write_text(script)
@@ -207,6 +211,13 @@ class OwnerCheckTest(unittest.TestCase):
         self.assertEqual(2, self.runs())
         self.owner_types("Try again", "2999-01-01T00:00:00Z")
         self.assertIsNone(self.lock())
+
+    def test_sonnet_judges_when_gpt_is_down(self):
+        self.gpt_is_down()
+        (self.work / "sonnet.json").write_text(json.dumps({"structured_output": verdict(BLOCKER)}))
+        reason = self.lock()
+        self.assertIn("judged by Sonnet", reason)
+        self.assertIn("Far too big.", reason)
 
     def test_no_verdict_means_no_merge(self):
         self.gpt_is_down()

@@ -22,6 +22,7 @@ CHATGPT_CODEX = Path("/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin
 GPT_MODEL = "gpt-6.3-astra"
 STARTED = time.monotonic()
 CHECK_SECONDS = 300
+GPT_SECONDS = 150
 MAX_FAILS = 2
 GATED = re.compile(r"(?:^|[;&|(`]|\bxargs\s|-c\s+['\"]|=\S*\s)\s*(?:\S*/)?gh\s+(?:pr\s+(?:ready|merge)\b|api\s.*(?:PUT.*/merge\b|/merge\b.*PUT|mergePullRequest|PullRequestAutoMerge|ReadyForReview))", re.M)
 PLAIN = re.compile(r"gh pr (?:ready|merge) (\d+) (?:--repo|-R) ([\w.-]+/[\w.-]+)((?: [^;&|`$()\n]*)?)")
@@ -35,8 +36,8 @@ AI_MARKS = re.compile(r"claude\.ai/code/session|^\W*Generated with \[?Claude|^Co
 UPLOADED_IMAGE = re.compile(r"(?:!\[[^\]]*\]\(|<img[^>]+src=[\"'])https://github\.com/user-attachments/")
 
 
-def start(*command, **options):
-    return run(*command, deadline=STARTED + CHECK_SECONDS, **options)
+def start(*command, seconds=CHECK_SECONDS, **options):
+    return run(*command, deadline=min(STARTED + CHECK_SECONDS, time.monotonic() + seconds), **options)
 
 
 def object_schema(properties):
@@ -95,7 +96,7 @@ def session_transcript():
     return next((Path.home() / ".claude/projects").glob(f"*/{session}.jsonl"), None) if session else None
 
 
-def ask(prompt, questions, folder, images, work):
+def ask_gpt(prompt, questions, folder, images, work):
     codex = CHATGPT_CODEX if CHATGPT_CODEX.is_file() else shutil.which("codex")
     if not codex:
         raise ScriptError("Codex is not installed")
@@ -106,11 +107,25 @@ def ask(prompt, questions, folder, images, work):
     command += ["-C", folder, "--output-schema", schema, "-o", answer]
     for image in images:
         command += ["-i", image]
-    start(*command, "-", input=prompt)
-    verdict = json.loads(answer.read_text())
-    if not isinstance(verdict, dict):
-        raise ScriptError("GPT gave no verdict")
-    return verdict
+    start(*command, "-", input=prompt, seconds=GPT_SECONDS)
+    return {**json.loads(answer.read_text()), "judge": "GPT"}
+
+
+def ask_sonnet(prompt, questions, folder, images, work):
+    if images:
+        prompt += "\n\n## Images to open\n" + "\n".join(map(str, images))
+    command = ["claude", "-p", "--safe-mode", "--model", "sonnet", "--no-session-persistence", "--output-format", "json"]
+    command += ["--tools", "Read,Grep,Glob", "--allowedTools", "Read,Grep,Glob", "--permission-mode", "dontAsk"]
+    command += ["--json-schema", json.dumps(verdict_schema(questions)), "--add-dir", work, Config().dev_dir]
+    env = {name: value for name, value in os.environ.items() if not name.startswith("CLAUDE")}
+    return {**json.loads(start(*command, input=prompt, cwd=folder, env=env))["structured_output"], "judge": "Sonnet, because GPT could not run"}
+
+
+def ask(*question):
+    try:
+        return ask_gpt(*question)
+    except (ScriptError, OSError, ValueError, TypeError):
+        return ask_sonnet(*question)
 
 
 def judge(slug, config, sections, folder, work, shown="", images=()):
@@ -139,7 +154,8 @@ def passed(answers):
 
 
 def report(answers):
-    lines = [f"Owner check: {'PASS' if passed(answers) else 'FAIL'}"]
+    judges = " and ".join(dict.fromkeys(answer["judge"] for answer in answers))
+    lines = [f"Owner check: {'PASS' if passed(answers) else 'FAIL'} (judged by {judges})"]
     for answer in answers:
         for blocker in answer["blockers"]:
             lines.append(f"- {blocker['question']}: {blocker['problem']} Proof: {blocker['proof']} Instead: {blocker['instead']}")
