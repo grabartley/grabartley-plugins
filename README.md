@@ -61,6 +61,15 @@ The folder a session starts in decides which files it gets. A session that start
 
 These files are the only copy of the rules. A repo keeps only the rules unique to it. All three hooks link to `shared/inject-standards.sh`, and `shared/test-inject-standards.sh` checks them and the size limit.
 
+## Owner check
+
+A second AI, from a different company, judges work the way the owner would. [`dev-workflow/owner-check.md`](plugins/dev-workflow/owner-check.md) is its whole brief. It asks whether the work is needed, simple, fixes the real cause, repeats something that exists, drops anything, and looks right in the screenshots. Code quality belongs to `pr-local-review`, so neither repeats the other.
+
+- `build` sends it the plan before any code is written.
+- A hook refuses `gh pr ready` and `gh pr merge` until the pull request passes, in every repo the config file lists. An unchanged pull request is not judged twice. After two fails it stays refused until the owner types something in the session, or merges it on GitHub.
+
+It runs GPT through the [Codex CLI](https://github.com/openai/codex), signed in with a ChatGPT plan, and falls back to Claude Opus through the `claude` command, which needs its own sign-in (`claude auth login`), apart from the desktop app's. With neither, the pull request is refused. It sends the judge the diff, the ticket, the screenshots the description links from a GitHub repo, `~/.claude/CLAUDE.md` and what the owner typed in the session. Verdicts are kept in `~/.grabartley-plugins/owner-checks`.
+
 ## Scheduled autobuild
 
 [`dev-workflow/autobuild.md`](plugins/dev-workflow/autobuild.md) tells a scheduled task how to pick the most important Ready issue in a repo, build it, merge it and tidy up. It is a plain file, not a skill, so other sessions never pick it over `build`. [`minecraft-modding/autobuild.md`](plugins/minecraft-modding/autobuild.md) adds the rules for mods.
